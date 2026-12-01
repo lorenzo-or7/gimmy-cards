@@ -15,7 +15,7 @@ export interface DemoAccount {
   description: string
 }
 
-export type Topic = 'lot' | 'lots' | 'notifications' | 'any'
+export type Topic = 'any'
 
 export interface Backend {
   mode: 'supabase' | 'demo'
@@ -24,7 +24,6 @@ export interface Backend {
     getSession(): Promise<Session | null>
     onChange(cb: (s: Session | null) => void): () => void
     signIn(email: string, password: string): Promise<void>
-    signUp(input: { email: string; password: string; full_name: string; whatsapp: string }): Promise<{ needsConfirmation: boolean }>
     signOut(): Promise<void>
     resetPassword(email: string): Promise<void>
     updatePassword(password: string): Promise<void>
@@ -32,17 +31,19 @@ export interface Backend {
     signInAs?(id: string): Promise<void>
   }
   storage: {
+    /** Stores a card photo (private bucket in production). Returns its path. */
     uploadCardImage(blob: Blob, name: string, folder?: string): Promise<string>
-    uploadProof(userId: string, orderId: string, file: Blob, ext: string): Promise<string>
+    /** Stores a CATALOG image (public bucket in production, shown in the marketplace). Returns its path (`pub:...`). */
+    uploadCatalogImage(blob: Blob, name: string, folder?: string): Promise<string>
+    /** URL usable right away (data:/http paths), or null when it must be resolved. */
     imageUrl(path: string | null | undefined, variant?: 'thumb' | 'full'): string | null
-    proofUrl(path: string): Promise<string>
+    /** Short-lived signed URL for private photos. */
+    resolveImage(path: string, variant?: 'thumb' | 'full'): Promise<string | null>
   }
   /** Calls back when something relevant may have changed. */
   subscribe(topic: Topic, id: string | null, cb: () => void): () => void
   demo?: {
     reset(): Promise<void>
-    endLiveAuctions(): Promise<number>
-    makeOrdersOverdue(): Promise<number>
   }
 }
 
@@ -54,7 +55,7 @@ export interface BootProgress {
   total: number
   label: string
 }
-let boot: BootProgress = { done: 0, total: 0, label: 'Preparando os leilões...' }
+let boot: BootProgress = { done: 0, total: 0, label: 'Preparando o sistema...' }
 const bootSubs = new Set<(p: BootProgress) => void>()
 export function reportBoot(done: number, total: number, label: string) {
   boot = { done, total, label }

@@ -18,8 +18,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
     return (
       <div role="alert" className="mx-auto max-w-xl px-5 pt-32 pb-20 text-center">
         <Mascot pose="sad" width={150} motion="rise" eager className="mx-auto mb-6" />
-        <p className="text-2xl font-bold">Algo saiu do lugar nesta página.</p>
-        <p className="mt-2 text-muted">Seus dados estão seguros. Tente recarregar; se continuar, avise a equipe.</p>
+        <p className="text-2xl font-bold">Não foi possível mostrar esta página.</p>
+        <p className="mt-2 text-muted">Recarregue a página. Se o erro continuar, avise quem cuida do sistema.</p>
         <button type="button" onClick={() => location.reload()} className="mt-6 h-11 rounded-2xl bg-accent px-5 font-semibold text-accent-ink">
           Recarregar
         </button>

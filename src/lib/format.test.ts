@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatPhone, fromLocalInput, money, toLocalInput, whatsappLink } from './format'
+import { day, formatPhone, fromLocalInput, money, refOf, toLocalInput, whatsappLink } from './format'
 import { toAppError } from './errors'
-import { validateSignup } from '@/pages/auth/Signup'
-import { validateShipment } from '@/pages/account/Stored'
 import { safeNext } from '@/pages/auth/Login'
 
 describe('formatting', () => {
@@ -23,27 +21,28 @@ describe('formatting', () => {
 
 describe('error mapping', () => {
   it('maps server codes to friendly messages', () => {
-    expect(toAppError(new Error('LOT_ENDED')).message).toMatch(/horário de encerramento/)
+    expect(toAppError(new Error('UNIT_UNAVAILABLE')).message).toMatch(/não está mais disponível/)
+    // the most specific code wins
+    expect(toAppError(new Error('USER_NOT_FOUND')).code).toBe('USER_NOT_FOUND')
     expect(toAppError(new Error('Failed to fetch')).code).toBe('NETWORK')
     expect(toAppError(new Error('Invalid login credentials')).message).toBe('E-mail ou senha incorretos.')
   })
 })
 
+describe('references and dates', () => {
+  it('formats operation codes and date-only values without timezone shifts', () => {
+    expect(refOf('sale', 7)).toBe('V-0007')
+    expect(refOf('unit', 31)).toBe('#0031')
+    expect(refOf('import', 3)).toBe('E-0003')
+    expect(day('2026-11-01')).toBe('01/11/2026')
+  })
+})
+
 describe('form validation', () => {
-  it('sign-up requires full name, e-mail, WhatsApp, 8+ char password and consent', () => {
-    expect(Object.keys(validateSignup({ name: 'Ana', email: 'x', phone: '12', password: '123', accepted: false })).sort()).toEqual(['accepted', 'email', 'name', 'password', 'phone'])
-    expect(validateSignup({ name: 'Ana Costa', email: 'ana@x.com', phone: '(41) 99999-0000', password: '12345678', accepted: true })).toEqual({})
-  })
-  it('shipping needs a full address; pickup does not', () => {
-    const empty = { name: '', cep: '', street: '', number: '', city: '', state: '' }
-    expect(Object.keys(validateShipment('shipping', empty)).length).toBe(6)
-    expect(validateShipment('pickup', empty)).toEqual({})
-    expect(validateShipment('shipping', { name: 'Ana Costa', cep: '80000-000', street: 'Rua X', number: '10', city: 'Curitiba', state: 'PR' })).toEqual({})
-  })
   it('login redirect only allows same-site paths', () => {
-    expect(safeNext('/conta/pedidos')).toBe('/conta/pedidos')
-    expect(safeNext('//evil.com')).toBe('/conta')
-    expect(safeNext('https://evil.com')).toBe('/conta')
-    expect(safeNext(null)).toBe('/conta')
+    expect(safeNext('/vendas/nova')).toBe('/vendas/nova')
+    expect(safeNext('//evil.com')).toBe('/painel')
+    expect(safeNext('https://evil.com')).toBe('/painel')
+    expect(safeNext(null)).toBe('/painel')
   })
 })

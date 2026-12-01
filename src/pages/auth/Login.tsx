@@ -1,20 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
-import { useAuth, useBackend, useToast } from '@/app/providers'
+import { useAuth, useBackend } from '@/app/providers'
 import { Button, Field, Input } from '@/components/ui'
 import { errorMessage } from '@/lib/errors'
-import { AuthShell, DemoAccounts, authLink } from './AuthShell'
+import { AuthShell, DemoAccounts } from './AuthShell'
 
 export function safeNext(v: string | null) {
-  return v && v.startsWith('/') && !v.startsWith('//') ? v : '/conta'
+  return v && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/entrar') ? v : '/painel'
 }
 
 export default function Login() {
   const backend = useBackend()
   const { session } = useAuth()
   const nav = useNavigate()
-  const toast = useToast()
   const [params] = useSearchParams()
   const next = safeNext(params.get('voltar'))
   const [email, setEmail] = useState('')
@@ -33,7 +32,6 @@ export default function Login() {
     setBusy(true)
     try {
       await backend.auth.signIn(email.trim(), password)
-      toast({ kind: 'success', title: 'Bem-vindo de volta!' })
       nav(next, { replace: true })
     } catch (err) {
       setError(errorMessage(err))
@@ -43,7 +41,13 @@ export default function Login() {
   }
 
   return (
-    <AuthShell title="Entrar" subtitle={<>Ainda não tem conta? {authLink(`/cadastro${params.get('voltar') ? `?voltar=${encodeURIComponent(next)}` : ''}`, 'Cadastre-se')}</>}>
+    <AuthShell
+      title="Entrar"
+      subtitle={backend.mode === 'demo' ? 'Demonstração com dados fictícios. Escolha um perfil abaixo.' : 'Use o e-mail e a senha da sua conta de administrador.'}
+    >
+      {backend.mode === 'demo' ? (
+        <DemoAccounts onDone={() => nav(next, { replace: true })} />
+      ) : (
       <form onSubmit={submit} noValidate className="space-y-5">
         <Field label="E-mail">
           {(p) => <Input id={p.id} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} invalid={p.invalid} required />}
@@ -64,7 +68,7 @@ export default function Login() {
           <Link to="/recuperar-senha" className="text-[15px] font-medium text-muted hover:text-ink">Esqueci minha senha</Link>
         </p>
       </form>
-      <DemoAccounts onDone={() => nav(next, { replace: true })} />
+      )}
     </AuthShell>
   )
 }

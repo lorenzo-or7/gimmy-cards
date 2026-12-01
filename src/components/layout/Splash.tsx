@@ -35,8 +35,8 @@ export function Splash({ leaving = false }: { leaving?: boolean }) {
             <div className="splash-indeterminate absolute inset-y-0 w-2/5 rounded-full" />
           )}
         </div>
-        <p className="mt-4 text-sm text-[#b9c6c4]">Preparando os leilões...</p>
-        <p className="mt-1 h-4 text-[12px] text-[#8a9c9d]">{p.label && p.label !== 'Preparando os leilões...' ? p.label : ''}</p>
+        <p className="mt-4 text-sm text-[#b9c6c4]">Preparando o sistema...</p>
+        <p className="mt-1 h-4 text-[12px] text-[#8a9c9d]">{p.label && p.label !== 'Preparando o sistema...' ? p.label : ''}</p>
       </div>
     </div>
   )

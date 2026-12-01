@@ -1,105 +1,14 @@
+/** Shapes returned by the V6 RPC API (inventory & finance). */
+
 export type Role = 'participant' | 'admin' | 'super_admin'
 export type CardCondition = 'M' | 'NM' | 'SP' | 'MP' | 'HP' | 'DM'
-export type CardLanguage = 'BR' | 'ING' | 'JAP' | 'CNH'
-export type AuctionStatus = 'draft' | 'published' | 'closed' | 'cancelled'
-export type LotKind = 'single' | 'combo'
-export type LotStatus = 'open' | 'sold' | 'closed' | 'unsold' | 'cancelled'
-export type OrderStatus = 'awaiting_payment' | 'proof_submitted' | 'paid' | 'defaulted' | 'cancelled'
-export type TransferStatus = 'offered' | 'accepted' | 'declined' | 'expired' | 'cancelled'
-export type StoredStatus = 'stored' | 'requested' | 'shipped' | 'delivered'
-export type ShipmentMethod = 'shipping' | 'pickup'
-export type ShipmentStatus = 'requested' | 'preparing' | 'shipped' | 'delivered' | 'ready_for_pickup' | 'picked_up' | 'cancelled'
-
-export interface Pokemon {
-  id: number
-  dex: number | null
-  name: string
-  created_at?: string
-  live_lots?: number
-}
-
-export interface Card {
-  id: string
-  title: string
-  collection: string
-  language: CardLanguage
-  condition: CardCondition
-  front_path: string | null
-  back_path: string | null
-  notes: string
-  position: number
-  created_at?: string
-  lot_count?: number
-  pokemon?: Pokemon[]
-}
-
-export interface Lot {
-  id: string
-  auction_id: string
-  kind: LotKind
-  title: string
-  description: string
-  starting_price: number
-  increment: number
-  buyout_price: number | null
-  ends_at: string
-  status: LotStatus
-  position: number
-  current_price: number | null
-  bid_count: number
-  bidder_count: number
-  winning_amount: number | null
-  closed_at: string | null
-  card_count: number
-  cards: Card[]
-  winner_alias: string | null
-  is_winner: boolean
-  my_rank?: number | null
-  my_amount?: number | null
-  auction_title?: string
-  auction_starts_at?: string
-  auction?: Auction
-  // my_bids extras
-  last_bid_at?: string
-  my_bid_count?: number
-  // my_wins extras
-  order_id?: string | null
-  order_status?: OrderStatus | null
-}
-
-export interface Auction {
-  id: string
-  title: string
-  description: string
-  starts_at: string
-  ends_at: string
-  status: AuctionStatus
-  payment_due_at: string
-  published_at: string | null
-  closed_at: string | null
-  lot_count: number
-  bid_count: number
-  lots: Lot[] | null
-}
-
-export interface BoardBid {
-  bid_id: number
-  alias: string
-  amount: number
-  is_buyout: boolean
-  created_at: string
-  is_me: boolean
-  user_rank: number | null
-}
-
-export interface BidResult {
-  bid_id: number
-  amount: number
-  created_at: string
-  rank: number | null
-  replayed: boolean
-  lot_status: LotStatus
-}
+export type CardLanguage = 'BR' | 'ING' | 'JAP' | 'CNH' | 'OUTRO'
+export type UnitStatus = 'available' | 'reserved' | 'sold' | 'traded' | 'written_off'
+export type AcquisitionKind = 'purchase' | 'manual' | 'import'
+export type ExpenseCategory = 'envio' | 'produtos' | 'outros'
+export type ItemKind = 'card' | 'sealed'
+export type SealedCategory = 'etb' | 'booster_box' | 'mini_booster_box' | 'collection_box' | 'blister' | 'booster'
+export type Availability = 'available' | 'last' | 'unavailable'
 
 export interface Profile {
   id: string
@@ -107,196 +16,341 @@ export interface Profile {
   whatsapp: string
   role: Role
   email: string
-  notify_prefs: { ending_soon?: boolean; new_auction?: boolean; outbid?: boolean; favorites?: boolean }
   created_at: string
 }
 
-export interface OrderItem {
+export interface CardBase {
   id: string
-  amount: number
-  status: 'active' | 'void'
-  lot: Lot
+  name: string
+  pokemon: string
+  collection: string
+  card_number: string
+  language: CardLanguage
+  language_note: string
+  front_path: string | null
+  back_path: string | null
+  description: string
+  notes: string
+  /** V8: card model or sealed product */
+  kind: ItemKind
+  sealed_category: SealedCategory | null
+  source: 'manual' | 'tcgdex'
+  api_id: string | null
+  api_lang: 'pt' | 'en' | 'ja' | null
+  /** TCGdex image base URL (catalog image when no own picture was uploaded) */
+  api_image: string | null
 }
 
-export interface PaymentProof {
-  id: string
-  file_path: string
-  status: 'pending' | 'approved' | 'rejected'
-  created_at: string
-  review_note: string
+export interface CardListItem extends CardBase {
+  qty: number
+  available: number
+  reserved: number
+  cost_total: number
+  cost_min: number
+  cost_max: number
+  conditions: CardCondition[]
+  last_acquired_on: string
+  listed: number
 }
 
-export interface Order {
-  id: string
-  code: string
-  auction_id: string
-  auction_title: string
-  source: 'auction' | 'transfer'
-  status: OrderStatus
+export interface CardList {
   total: number
-  due_at: string
-  paid_at: string | null
+  units: number
+  cost_total: number
+  items: CardListItem[]
+}
+
+export interface Unit {
+  id: string
+  ref: number
+  card_id: string
+  /** null for sealed products */
+  condition: CardCondition | null
+  cost: number
+  status: UnitStatus
+  acquired_on: string
+  acquisition_id: string | null
+  trade_id: string | null
+  assigned_value: number | null
+  front_path: string | null
+  back_path: string | null
+  notes: string
+  status_changed_at: string
   created_at: string
-  admin_note: string
-  overdue: boolean
-  user: { id: string; full_name: string; whatsapp: string }
-  items: OrderItem[]
-  proofs: PaymentProof[]
+  created_by_name: string | null
+  source: AcquisitionKind | 'trade'
+  source_ref: number
+  sale: { id: string; ref: number; price: number; occurred_on: string } | null
+  traded_in: { id: string; ref: number; occurred_on: string } | null
+  card?: CardBase
+  book_cost?: number
 }
 
-export interface TransferOffer {
-  id: string
-  status: TransferStatus
-  amount: number
-  expires_at: string
-  payment_due_at: string
-  offered_at: string
-  rank: number
-  order_id: string | null
-  lot: Lot
-}
-
-export interface StoredItem {
-  id: string
-  status: StoredStatus
-  stored_at: string
-  paid_at: string | null
-  order_code: string
-  auction_title: string
-  amount: number
-  shipment: null | {
-    id: string
-    method: ShipmentMethod
-    status: ShipmentStatus
-    tracking_code: string
-    shipping_fee: number | null
-    admin_notes: string
-  }
-  lot: Lot
-}
-
-export interface Notification {
-  id: number
+export interface HistoryEntry {
+  at: string
   kind: string
-  title: string
-  body: string
-  link: string
-  read_at: string | null
+  actor: string | null
+  occurred_on?: string
+  unit_ref?: number
+  from?: string | null
+  to?: string | null
+  amount?: number | null
+  note?: string
+  sale_ref?: number | null
+  sale_id?: string | null
+  trade_ref?: number | null
+  trade_id?: string | null
+  acquisition_ref?: number | null
+  data?: Record<string, unknown>
+}
+
+export interface CardDetail extends CardBase {
   created_at: string
-  image_path?: string | null
+  created_by_name: string | null
+  updated_at: string
+  updated_by_name: string | null
+  units: Unit[]
+  history: HistoryEntry[]
 }
 
-export interface Settings {
-  pix_key: string
-  card_link: string
-  pickup_info: string
-  now: string
+export interface Facets {
+  pokemon: string[]
+  collections: string[]
+  cards: Pick<CardBase, 'id' | 'name' | 'collection' | 'card_number' | 'language' | 'pokemon' | 'front_path' | 'api_image' | 'kind' | 'sealed_category' | 'api_id' | 'api_lang'>[]
 }
 
-export interface Paged<T> {
-  total: number
-  items: T[]
-}
-
-export interface Overview {
-  live_auctions: number
-  scheduled_auctions: number
-  draft_auctions: number
-  published_lots: number
-  open_lots: number
-  bids_total: number
-  bids_24h: number
-  orders_awaiting: number
-  proofs_pending: number
-  orders_paid: number
-  revenue_paid: number
-  revenue_open: number
-  overdue: number
-  transfers_active: number
-  shipments_open: number
-  stored_items: number
-  participants: number
-  bids_by_day: { day: string; count: number }[]
-}
-
-export interface Participant {
+export interface Sale {
   id: string
-  full_name: string
-  whatsapp: string
-  email: string
-  role: Role
+  ref: number
+  occurred_on: string
+  description: string
+  status: 'confirmed' | 'cancelled'
   created_at: string
-  bid_count: number
-  wins: number
-  orders_open: number
-  defaults: number
-  stored: number
-}
-
-export interface AdminBid {
-  id: number
-  amount: number
-  is_buyout: boolean
-  created_at: string
-  user_name: string
-  user_id: string
-  lot_id: string
-  lot_title: string
-  auction_title: string
-  rank: number | null
-}
-
-export interface LotRanking {
-  lot: Lot
-  ranking: { rank: number; user_id: string; amount: number; bid_id: number; full_name: string; whatsapp: string }[]
-  transfers: {
-    id: string
-    status: TransferStatus
-    rank: number
-    amount: number
-    offered_to: string
-    offered_at: string
-    expires_at: string
-    responded_at: string | null
-    reason: string
-    payment_due_at: string
-    admin: string
+  created_by_name: string | null
+  cancel_reason: string | null
+  cancelled_at: string | null
+  cancelled_by_name: string | null
+  units: number
+  gross: number
+  cost: number
+  expenses: number
+  profit: number
+  cards: string[]
+  thumb: string | null
+  items?: {
+    unit_id: string
+    unit_ref: number
+    card_id: string
+    name: string
+    collection: string
+    language: CardLanguage
+    condition: CardCondition | null
+    price: number
+    cost: number
+    front_path: string | null
   }[]
-  orders: { order_id: string; code: string; status: OrderStatus; user: string; amount: number; item_status: string; due_at: string }[]
+  expense_items?: Pick<Expense, 'id' | 'ref' | 'category' | 'amount' | 'description' | 'status'>[]
 }
 
-export interface Shipment {
+export interface AcquisitionListItem {
+  type: AcquisitionKind | 'trade'
   id: string
-  method: ShipmentMethod
-  status: ShipmentStatus
-  recipient_name: string
-  address: Record<string, string>
-  postal_code: string
-  shipping_fee: number | null
-  tracking_code: string
-  admin_notes: string
+  ref: number
+  occurred_on: string
+  description: string
+  status: 'confirmed' | 'cancelled'
   created_at: string
-  user: { id: string; full_name: string; whatsapp: string }
-  items: { id: string; lot_title: string; status: StoredStatus }[]
+  created_by_name: string | null
+  total_paid: number
+  cash_in: number
+  cash_out: number
+  units_in: number
+  units_out: number
+  cost_in: number
+  given_cost?: number
+  received_value?: number
+  realized_gain?: number
+  expenses: number
+  cards: string[]
 }
 
-export interface AdminStored {
+export interface AcquisitionDetail {
+  type: AcquisitionKind | 'trade'
   id: string
-  status: StoredStatus
-  stored_at: string
-  user: { id: string; full_name: string; whatsapp: string }
-  lot_title: string
-  auction_title: string
+  ref: number
+  occurred_on: string
+  description: string
+  status: 'confirmed' | 'cancelled'
+  created_at: string
+  created_by_name: string | null
+  total_paid?: number
+  cancel_reason?: string | null
+  cancelled_by_name?: string | null
+  given_cost?: number
+  received_value?: number
+  cash_paid?: number
+  cash_received?: number
+  cost_basis?: number
+  realized_gain?: number
+  received: Unit[]
+  given: Unit[]
+  expense_items: Pick<Expense, 'id' | 'ref' | 'category' | 'amount' | 'description' | 'status'>[]
+}
+
+export interface TradePreview {
+  given_cost: number
+  given_value: number
+  received_units: number
+  cash_paid: number
+  cash_received: number
+  received_value: number
+  cost_basis: number
+  realized_gain: number
+  allocation: number[]
+  estimated_difference: number
+}
+
+export interface Expense {
+  id: string
+  ref: number
+  occurred_on: string
+  category: ExpenseCategory
+  legacy_category: string | null
   amount: number
-  order_code: string
+  description: string
+  status: 'active' | 'cancelled'
+  created_at: string
+  created_by_name: string | null
+  cancel_reason: string | null
+  sale_id: string | null
+  sale_ref: number | null
+  acquisition_id: string | null
+  acquisition_ref: number | null
+  trade_id: string | null
+  trade_ref: number | null
+}
+
+export interface Summary {
+  revenue: number
+  sale_expenses: number
+  net_revenue: number
+  cogs: number
+  other_expenses: number
+  expenses: number
+  writeoffs: number
+  trade_gain: number
+  profit: number
+  units_sold: number
+  sales: number
+  trades: number
+  purchases: number
+  purchase_count: number
+  card_purchases: number
+  exp_envio: number
+  exp_produtos: number
+  exp_outros: number
+  disbursements: number
+  units_acquired: number
+  cash_in: number
+  cash_out: number
+  cash_net: number
+}
+
+export interface Dashboard {
+  from: string
+  to: string
+  prev_from: string
+  prev_to: string
+  bucket: 'day' | 'month'
+  generated_at: string
+  current: Summary
+  previous: Summary
+  stock: { available: number; reserved: number; sold: number; investment: number; cards: number }
+  series: { date: string; revenue: number; disbursements: number; profit: number; in_range: boolean }[]
+  monthly: { month: string; profit: number; revenue: number; in_range: boolean }[]
+  stock_flow: { in_purchase: number; in_other: number; in_trade: number; out_sale: number; out_trade: number; out_writeoff: number }
+  by_collection: { label: string; units: number; cost: number }[]
+  top_cards: { id: string; name: string; collection: string; front_path: string | null; units: number; revenue: number; profit: number }[]
+  recent_sales: Sale[]
+  recent_expenses: { id: string; ref: number; occurred_on: string; category: ExpenseCategory; amount: number; description: string; actor: string | null; sale_id: string | null }[]
+  recent_moves: { id: number; kind: string; occurred_on: string; unit_ref: number; card_id: string; name: string; amount: number | null; actor: string | null; at: string }[]
+  activity: AuditEntry[]
+  admins: { id: string; name: string; ops: number; sales: number; last_at: string | null }[]
+  alerts: { reserved_stale: number; no_photo: number; stale_stock: number; loss_sales: number }
 }
 
 export interface AuditEntry {
   id: number
   action: string
   entity: string
-  entity_id: string
-  created_at: string
-  actor: string | null
+  entity_id: string | null
   data: Record<string, unknown>
+  actor: string | null
+  actor_id?: string | null
+  created_at: string
+  label?: string | null
+}
+
+export interface TeamMember {
+  id: string
+  full_name: string
+  email: string
+  created_at: string
+  is_me: boolean
+  operations: number
+}
+
+export type ReportKind = 'stock' | 'sales' | 'acquisitions' | 'expenses' | 'result' | 'movements' | 'cash'
+
+/** Marketplace listing as the team sees it (admin). */
+export interface Listing {
+  id: string
+  card_id: string
+  condition: CardCondition | null
+  price: number
+  description: string
+  published: boolean
+  featured: boolean
+  published_at: string | null
+  updated_at: string
+  updated_by_name: string | null
+  available: number
+  photo_unit_id: string | null
+  photo_front: string | null
+  photo_back: string | null
+  photo_unit_ref: number | null
+  photo_unit_live: boolean
+  card: CardBase
+}
+
+/** Public marketplace item: only public fields (no cost, no ids of units). */
+export interface PublicItem {
+  id: string
+  kind: ItemKind
+  name: string
+  pokemon: string
+  collection: string
+  card_number: string
+  language: CardLanguage
+  language_note: string
+  condition: CardCondition | null
+  category: SealedCategory | null
+  price: number
+  description: string
+  featured: boolean
+  image: string | null
+  image_source: 'own' | 'tcgdex' | null
+  /** physical photos of the unit chosen for this listing (null when none or that unit left the stock) */
+  photos: { front: string | null; back: string | null } | null
+  availability: Availability
+  max_qty: number
+  published_at: string | null
+}
+
+export interface PublicFacets {
+  pokemon: string[]
+  collections: string[]
+  languages: CardLanguage[]
+  categories: SealedCategory[]
+  counts: { card: number; sealed: number }
 }

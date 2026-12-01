@@ -11,6 +11,11 @@ import rls from '../../../supabase/migrations/20261110000300_rls.sql?raw'
 import api from '../../../supabase/migrations/20261110000350_api.sql?raw'
 import favorites from '../../../supabase/migrations/20261111000100_pokemon_favorites.sql?raw'
 import deadline18 from '../../../supabase/migrations/20261111000200_payment_deadline_18h.sql?raw'
+// V6: inventory & finance (the auction migrations above stay, as in production)
+import inventory from '../../../supabase/migrations/20261122000100_inventory_finance.sql?raw'
+import v7 from '../../../supabase/migrations/20261123000100_v7_refinements.sql?raw'
+import v8 from '../../../supabase/migrations/20261125000100_v8_catalog_marketplace.sql?raw'
+import v9 from '../../../supabase/migrations/20261126000100_v9_listing_photos_settings.sql?raw'
 import { seedDemo } from './seed'
 
 export const BOOT_CHANNEL = 'gimmy-demo-boot'
@@ -53,7 +58,7 @@ export async function initDemoDatabase(db: PGliteInterface, report: (done: numbe
   }
   report(2, 'Criando estrutura do banco')
   await db.exec('create extension if not exists pgcrypto;')
-  for (const sql of [STUB, core, fns, rls, api, favorites, deadline18]) await db.exec(sql)
+  for (const sql of [STUB, core, fns, rls, api, favorites, deadline18, inventory, v7, v8, v9]) await db.exec(sql)
   const setUser = async (id: string | null) => {
     await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [id ?? ''])
   }

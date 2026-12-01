@@ -1,0 +1,36 @@
+{
+  "label": "v9",
+  "boot_ms": 4455,
+  "revisit_boot_ms": 1233,
+  "revisit_longtasks": {
+    "count": 0,
+    "total_ms": 0,
+    "max_ms": 0
+  },
+  "boot_longtasks": {
+    "count": 1,
+    "total_ms": 52,
+    "max_ms": 52
+  },
+  "idle10s_longtasks": {
+    "count": 0,
+    "total_ms": 0
+  },
+  "idle10s_dom_mutations": 333,
+  "effects": {
+    "elements": 877,
+    "filter_blur": 0,
+    "backdrop_filter": 4,
+    "blend_modes": 0,
+    "infinite_animations": 1,
+    "running_animations": 4
+  },
+  "scroll": {
+    "longtasks": 0,
+    "longtask_ms": 0,
+    "frame_p95_ms": 33,
+    "frame_max_ms": 33,
+    "frames_over_50ms": 0
+  },
+  "js_heap_mb": 12
+}

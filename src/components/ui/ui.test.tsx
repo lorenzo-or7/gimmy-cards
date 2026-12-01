@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { ChipGroup, Countdown, Field, Input, Switch } from './index'
+import { ChipGroup, Field, Input, Switch } from './index'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 
 describe('ChipGroup', () => {
@@ -40,17 +40,6 @@ describe('Switch', () => {
   })
 })
 
-describe('Countdown', () => {
-  it('shows "Encerrado" once the deadline has passed', () => {
-    render(<Countdown to={new Date(Date.now() - 1000).toISOString()} />)
-    expect(screen.getByText('Encerrado')).toBeInTheDocument()
-  })
-  it('renders a timer before the deadline', () => {
-    render(<Countdown to={new Date(Date.now() + 3 * 3600_000).toISOString()} />)
-    expect(screen.getByRole('timer')).toBeInTheDocument()
-  })
-})
-
 describe('ErrorBoundary', () => {
   it('shows a recovery message instead of a blank screen', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -58,7 +47,7 @@ describe('ErrorBoundary', () => {
       throw new Error('boom')
     }
     render(<ErrorBoundary><Boom /></ErrorBoundary>)
-    expect(screen.getByRole('alert')).toHaveTextContent('Algo saiu do lugar')
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível mostrar esta página')
     spy.mockRestore()
   })
 })

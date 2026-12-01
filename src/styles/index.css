@@ -51,6 +51,9 @@
   --shadow-soft: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
   --shadow-pop: 0 24px 60px -20px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(131 230 206 / 0.08);
   --scrim: rgb(4 8 11 / 0.72);
+  /* chart series (validated: CVD + lightness band on #14242c) */
+  --series-1: #26a69e;
+  --series-2: #bd8636;
 }
 
 [data-theme='light'] {
@@ -90,6 +93,8 @@
   --shadow-soft: 0 1px 2px rgb(23 43 50 / 0.06), 0 10px 30px -14px rgb(23 43 50 / 0.22);
   --shadow-pop: 0 24px 60px -24px rgb(23 43 50 / 0.35), 0 0 0 1px rgb(23 43 50 / 0.06);
   --scrim: rgb(23 43 50 / 0.45);
+  --series-1: #129a94;
+  --series-2: #c08020;
 }
 
 @theme inline {
@@ -127,6 +132,8 @@
   --color-success-soft: var(--success-soft);
   --color-ring: var(--ring);
   --color-scrim: var(--scrim);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
   --shadow-soft: var(--shadow-soft);
   --shadow-pop: var(--shadow-pop);
   --radius-card: 1.25rem;
@@ -368,3 +375,62 @@
 #admin-main table tbody tr { transition: background-color 0.15s ease; }
 #admin-main table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 #admin-main table td { vertical-align: middle; }
+
+/* ---------- Marketplace hero (V9) ----------
+   Static layered light; the only loops are the card float and the sheen,
+   both transform-only and removed under prefers-reduced-motion. */
+.hero-backdrop {
+  background:
+    radial-gradient(60rem 34rem at 78% 18%, rgb(64 217 208 / 0.1), transparent 62%),
+    radial-gradient(40rem 26rem at 12% 92%, rgb(245 199 107 / 0.06), transparent 65%);
+}
+[data-theme='light'] .hero-backdrop {
+  background:
+    radial-gradient(60rem 34rem at 78% 18%, rgb(21 159 156 / 0.1), transparent 62%),
+    radial-gradient(40rem 26rem at 12% 92%, rgb(233 176 76 / 0.12), transparent 65%);
+}
+.hero-case { perspective: 1500px; }
+.hero-ambient {
+  background:
+    radial-gradient(closest-side at 50% 44%, rgb(64 217 208 / 0.2), rgb(64 217 208 / 0.06) 55%, transparent 76%),
+    conic-gradient(from 210deg at 50% 46%, transparent 0 18%, rgb(131 230 206 / 0.08) 26%, transparent 36% 64%, rgb(245 199 107 / 0.07) 72%, transparent 82%);
+  border-radius: 50%;
+  -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 45%, transparent 100%);
+}
+[data-theme='light'] .hero-ambient {
+  background:
+    radial-gradient(closest-side at 50% 44%, rgb(21 159 156 / 0.16), rgb(21 159 156 / 0.05) 55%, transparent 76%),
+    conic-gradient(from 210deg at 50% 46%, transparent 0 18%, rgb(21 159 156 / 0.08) 26%, transparent 36% 64%, rgb(233 176 76 / 0.12) 72%, transparent 82%);
+}
+.hero-floor {
+  background: radial-gradient(closest-side, rgb(64 217 208 / 0.28), rgb(64 217 208 / 0.06) 60%, transparent);
+  transform: scaleY(0.55);
+}
+[data-theme='light'] .hero-floor { background: radial-gradient(closest-side, rgb(11 18 24 / 0.18), transparent); }
+.hero-card { transform-style: preserve-3d; }
+/* box-shadow (painted once) instead of drop-shadow filters on 3D layers */
+.hero-card > a { position: relative; box-shadow: 0 28px 44px -12px rgb(0 0 0 / 0.55), 0 6px 12px rgb(0 0 0 / 0.25); -webkit-box-reflect: below 10px linear-gradient(transparent 72%, rgb(255 255 255 / 0.16)); }
+[data-theme='light'] .hero-card > a { box-shadow: 0 26px 40px -14px rgb(11 18 24 / 0.3), 0 6px 12px rgb(11 18 24 / 0.12); }
+.hero-card-front > a { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 0 60px -8px rgb(64 217 208 / 0.35), 0 30px 46px -12px rgb(0 0 0 / 0.55); }
+.hero-sheen {
+  position: absolute; inset: -40% -60%; pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.22) 46%, rgb(131 230 206 / 0.18) 50%, rgb(245 199 107 / 0.14) 54%, transparent 62%);
+  opacity: 0.7;
+  transform: translateX(-60%);
+  /* one pass on entrance and on hover: no permanent repaint of the reflected card */
+  animation: hero-sheen 2.4s cubic-bezier(0.45, 0, 0.25, 1) 1.1s 1 both;
+}
+.hero-card:hover .hero-sheen { animation: hero-sheen-hover 1.4s cubic-bezier(0.45, 0, 0.25, 1) 1 both; }
+@keyframes hero-sheen { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+@keyframes hero-sheen-hover { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+.hero-float { animation: hero-float 8s ease-in-out 1.2s infinite; will-change: transform; }
+.hero.is-offscreen .hero-float { animation-play-state: paused; }
+@keyframes hero-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.hero-tag { background: rgb(17 27 35 / 0.86); border: 1px solid rgb(255 255 255 / 0.1); backdrop-filter: blur(8px); }
+[data-theme='light'] .hero-tag { background: rgb(255 255 255 / 0.9); border-color: rgb(11 18 24 / 0.1); }
+.hero-search { background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.55); }
+[data-theme='light'] .hero-search { box-shadow: 0 18px 40px -24px rgb(11 18 24 / 0.3); }
+@media (prefers-reduced-motion: reduce) {
+  .hero-sheen, .hero-float { animation: none; }
+}
