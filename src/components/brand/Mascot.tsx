@@ -1,4 +1,5 @@
 import { clsx as cx } from 'clsx'
+import { asset } from '@/lib/paths'
 
 /**
  * Official Gimmy mascot library: ten poses of the original art, trimmed and
@@ -43,7 +44,7 @@ export const resolvePose = (pose: MascotPose): MascotName => (pose in LEGACY ? L
 
 /** Public URL of a pose; `small` picks the 360px file. */
 export function mascotSrc(pose: MascotPose, small = false) {
-  return `${import.meta.env.BASE_URL}mascot/${POSES[resolvePose(pose)].file}${small ? '-sm' : ''}.webp`
+  return asset(`/mascot/${POSES[resolvePose(pose)].file}${small ? '-sm' : ''}.webp`)
 }
 
 /**

@@ -5,6 +5,7 @@ import { cx, Tooltip } from '@/components/ui'
 import { useBackend } from '@/app/providers'
 import { conditionLabel, CONDITIONS, languageMeta } from '@/lib/format'
 import { assertImage, prepareCardPhoto } from '@/lib/images'
+import { asset } from '@/lib/paths'
 import { tcgImage } from '@/lib/tcgdex'
 import type { CardCondition, CardLanguage } from '@/lib/types'
 import { CropEditor } from './CropEditor'
@@ -13,7 +14,7 @@ import { Flag } from './Flag'
 
 /** Images shipped with the site (/produtos/x.webp, with a -sm.webp thumbnail). */
 const staticImage = (path: string | null | undefined, variant: 'thumb' | 'full') =>
-  path && /^\/produtos\/[a-z0-9-]+\.webp$/.test(path) ? `${import.meta.env.BASE_URL}${(variant === 'thumb' ? path.replace(/\.webp$/, '-sm.webp') : path).slice(1)}` : null
+  path && /^\/produtos\/[a-z0-9-]+\.webp$/.test(path) ? asset(variant === 'thumb' ? path.replace(/\.webp$/, '-sm.webp') : path) : null
 
 /**
  * Resolves a stored image path (TCGdex URL, site image, data URL in demo,

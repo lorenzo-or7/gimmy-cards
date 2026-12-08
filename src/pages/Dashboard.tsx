@@ -58,9 +58,9 @@ export default function Dashboard() {
       {c && (
         <ul aria-label="Resumo do período" className="mb-5 flex flex-wrap gap-2 text-[14px]">
           {[
-            plural(c.units_sold, 'carta vendida', 'cartas vendidas'),
+            plural(c.units_sold, 'item vendido', 'itens vendidos'),
             `${money(c.exp_envio)} gastos com envios`,
-            plural(c.units_acquired, 'carta adicionada ao estoque', 'cartas adicionadas ao estoque'),
+            plural(c.units_acquired, 'item adicionado ao estoque', 'itens adicionados ao estoque'),
             plural(c.trades, 'troca', 'trocas'),
           ].map((t) => (
             <li key={t} className="tabular rounded-full border border-line bg-surface/70 px-3 py-1.5">{t}</li>
@@ -72,14 +72,14 @@ export default function Dashboard() {
         <ProfitPanel d={d} className="lg:col-span-5" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
           <Primary label="Receita de vendas" hint="Soma do valor das vendas registradas no período." value={c && money(c.revenue)} foot={d && <Delta cur={d.current.revenue} prev={d.previous.revenue} short />} />
-          <Primary label="Desembolsos" hint="Total de dinheiro gasto no período: compra de cartas, produtos, envios e outros." value={c && money(c.disbursements)} foot={d && <Delta cur={d.current.disbursements} prev={d.previous.disbursements} invert short />} />
-          <Primary label="Investimento em estoque" hint="Valor de aquisição das cartas disponíveis e reservadas. É o saldo de agora, não depende do período." value={d && money(d.stock.investment)} badge="agora" foot={d && <span className="text-[12.5px] text-subtle">{plural(d.stock.cards, 'carta diferente', 'cartas diferentes')}</span>} />
+          <Primary label="Desembolsos" hint="Total de dinheiro gasto no período: compra de estoque, produtos, envios e outros." value={c && money(c.disbursements)} foot={d && <Delta cur={d.current.disbursements} prev={d.previous.disbursements} invert short />} />
+          <Primary label="Investimento em estoque" hint="Valor de aquisição dos itens disponíveis e reservados (cartas e selados). É o saldo de agora, não depende do período." value={d && money(d.stock.investment)} badge="agora" foot={d && <span className="text-[12.5px] text-subtle">{plural(d.stock.cards, 'item diferente', 'itens diferentes')}</span>} />
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-[20px] border border-line bg-surface/85 p-4 sm:col-span-3 sm:grid-cols-3 sm:p-5">
-            <Secondary label="Cartas disponíveis" badge="agora" value={d && int(d.stock.available)} sub={d && d.stock.reserved ? `+ ${d.stock.reserved} reservada${d.stock.reserved > 1 ? 's' : ''}` : undefined} />
-            <Secondary label="Cartas vendidas" value={c && int(c.units_sold)} sub={d && <Delta cur={d.current.units_sold} prev={d.previous.units_sold} short />} />
+            <Secondary label="Itens disponíveis" badge="agora" value={d && int(d.stock.available)} sub={d && d.stock.reserved ? `+ ${d.stock.reserved} reservado${d.stock.reserved > 1 ? 's' : ''}` : undefined} />
+            <Secondary label="Itens vendidos" value={c && int(c.units_sold)} sub={d && <Delta cur={d.current.units_sold} prev={d.previous.units_sold} short />} />
             <Secondary label="Unidades adquiridas" value={c && int(c.units_acquired)} sub="compras, trocas e entradas" />
             <Secondary label="Trocas realizadas" value={c && int(c.trades)} />
-            <Secondary label="Despesas operacionais" hint="Envios, produtos e outros. Não inclui a compra de cartas." value={c && money(c.expenses)} sub={d && <Delta cur={d.current.expenses} prev={d.previous.expenses} invert short />} />
+            <Secondary label="Despesas operacionais" hint="Envios, produtos e outros. Não inclui a compra de estoque." value={c && money(c.expenses)} sub={d && <Delta cur={d.current.expenses} prev={d.previous.expenses} invert short />} />
             <Secondary label="Lucro no período anterior" value={d && money(d.previous.profit)} sub={d && `${day(d.prev_from)} a ${day(d.prev_to)}`} />
           </dl>
         </div>
@@ -91,7 +91,7 @@ export default function Dashboard() {
 
         <Panel title="Lucro mensal" action={<span className="text-[12.5px] text-subtle">últimos 12 meses</span>} className="lg:col-span-7">
           {d ? <MonthlyProfitChart data={d.monthly} /> : <Skeleton className="h-52" />}
-          <p className="mt-3 text-[12.5px] text-subtle">Comprar cartas não aparece como prejuízo: o custo entra quando a carta é vendida.</p>
+          <p className="mt-3 text-[12.5px] text-subtle">Comprar estoque não aparece como prejuízo: o custo entra quando o item é vendido.</p>
         </Panel>
         <StockFlow d={d} className="lg:col-span-5" />
 
@@ -145,15 +145,15 @@ function ProfitPanel({ d, className }: { d?: Data; className?: string }) {
       <div aria-hidden className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-[radial-gradient(closest-side,rgb(64_217_208/.16),transparent)]" />
       <p className="flex items-center gap-1">
         <span id="lucro-titulo" className="t-eyebrow">Lucro realizado</span>
-        <Hint text="Resultado das vendas depois do custo das cartas vendidas e das despesas do período." />
+        <Hint text="Resultado das vendas depois do custo dos itens vendidos e das despesas do período." />
       </p>
       {c ? (
         <>
           <p className={cx('tabular mt-2 text-[clamp(2.2rem,calc(1.6rem+2vw),3.1rem)] leading-none font-bold tracking-[-0.02em]', c.profit < 0 && 'text-danger')}>{money(c.profit)}</p>
           <Delta cur={c.profit} prev={d!.previous.profit} className="mt-2" />
           <dl className="mt-5 text-[14px]">
-            <Row label="Receita das vendas" value={money(c.revenue)} sub={`${plural(c.sales, 'venda', 'vendas')} · ${plural(c.units_sold, 'carta', 'cartas')}`} />
-            <Row sign="−" label="Custo das cartas vendidas" value={money(c.cogs)} sub="o que foi pago por elas" />
+            <Row label="Receita das vendas" value={money(c.revenue)} sub={`${plural(c.sales, 'venda', 'vendas')} · ${plural(c.units_sold, 'item', 'itens')}`} />
+            <Row sign="−" label="Custo dos itens vendidos" value={money(c.cogs)} sub="o que foi pago por elas" />
             <Row sign="−" label="Despesas do período" value={money(c.expenses)} sub="envios, produtos e outros" />
             {c.writeoffs !== 0 && <Row sign="−" label="Baixas (perdas)" value={money(c.writeoffs)} />}
             {c.trade_gain !== 0 && <Row sign="+" label="Dinheiro recebido em trocas acima do custo" value={money(c.trade_gain)} />}
@@ -188,7 +188,7 @@ function SpendPanel({ d, className }: { d?: Data; className?: string }) {
               ]}
             />
           )}
-          <p className="mt-4 text-[12.5px] text-subtle">Compra de cartas vira investimento em estoque. As outras categorias entram no lucro.</p>
+          <p className="mt-4 text-[12.5px] text-subtle">Compra de estoque vira investimento. As outras categorias entram no lucro.</p>
         </>
       )}
     </Panel>
@@ -253,7 +253,7 @@ function RecentSales({ d, className }: { d?: Data; className?: string }) {
 
 function TopCards({ d, className }: { d?: Data; className?: string }) {
   return (
-    <Panel title="Cartas com maior lucro" action={<Hint text="Lucro por carta no período: preço de venda menos custo e a parte das despesas da venda." />} className={className}>
+    <Panel title="Itens com maior lucro" action={<Hint text="Lucro por item no período: preço de venda menos custo e a parte das despesas da venda." />} className={className}>
       {!d ? <Skeleton className="h-52" /> : d.top_cards.length === 0 ? <p className="text-[14px] text-muted">Nenhuma venda no período.</p> : (
         <ol className="-mx-2">
           {d.top_cards.map((t, i) => (
@@ -330,10 +330,10 @@ function RecentMoves({ d, className }: { d?: Data; className?: string }) {
 function Alerts({ d, className }: { d?: Data; className?: string }) {
   const items = d
     ? ([
-        d.alerts.reserved_stale > 0 && { icon: Clock, text: `${plural(d.alerts.reserved_stale, 'carta reservada', 'cartas reservadas')} há mais de 7 dias`, to: '/estoque?status=reserved' },
+        d.alerts.reserved_stale > 0 && { icon: Clock, text: `${plural(d.alerts.reserved_stale, 'item reservado', 'itens reservados')} há mais de 7 dias`, to: '/estoque?status=reserved' },
         d.alerts.loss_sales > 0 && { icon: TrendingDown, text: `${plural(d.alerts.loss_sales, 'venda', 'vendas')} com prejuízo no período`, to: '/vendas' },
         d.alerts.stale_stock > 0 && { icon: PackageOpen, text: `${plural(d.alerts.stale_stock, 'unidade parada', 'unidades paradas')} há mais de 120 dias`, to: '/estoque?ordem=name' },
-        d.alerts.no_photo > 0 && { icon: Camera, text: `${plural(d.alerts.no_photo, 'carta', 'cartas')} em estoque sem foto`, to: '/estoque' },
+        d.alerts.no_photo > 0 && { icon: Camera, text: `${plural(d.alerts.no_photo, 'item', 'itens')} em estoque sem foto`, to: '/estoque' },
       ].filter(Boolean) as { icon: typeof Clock; text: string; to: string }[])
     : []
   return (

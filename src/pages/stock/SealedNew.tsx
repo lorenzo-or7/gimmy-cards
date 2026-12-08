@@ -6,6 +6,7 @@ import { useToast } from '@/app/providers'
 import { CardImage, PhotoInput } from '@/components/cards/CardVisuals'
 import { Flag } from '@/components/cards/Flag'
 import { DateField, Done, MoneyInput, moneyOf, Summary, useClientKey } from '@/components/forms/OpForms'
+import { emptyListing, listingError, listingPayload, ListingOption, type ListingDraft } from '@/components/forms/ListingOption'
 import { Row } from '@/components/layout/Bits'
 import { PageTitle, Panel } from '@/components/layout/Panels'
 import { Button, ChipGroup, cx, Field, Input, Select, Textarea } from '@/components/ui'
@@ -36,9 +37,10 @@ export default function SealedNew() {
   const [date, setDate] = useState(todaySP())
   const [description, setDescription] = useState('')
   const [notes, setNotes] = useState('')
+  const [listing, setListing] = useState<ListingDraft>(() => emptyListing())
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [done, setDone] = useState<{ id: string; n: number; total: number } | null>(null)
+  const [done, setDone] = useState<{ id: string; n: number; total: number; listed: boolean } | null>(null)
 
   const products = (facets.data?.cards ?? []).filter((c) => c.kind === 'sealed')
   const existing = products.find((c) => c.id === existingId)
@@ -52,6 +54,8 @@ export default function SealedNew() {
     if (!existing && !name.trim()) return setErr('Informe o nome do produto.')
     if (!Number.isInteger(n) || n < 1 || n > 200) return setErr('Quantidade entre 1 e 200.')
     if (!Number.isFinite(c) || c < 0) return setErr('Informe o custo de aquisição.')
+    const lErr = listingError(listing)
+    if (lErr) return setErr(lErr)
     setBusy(true)
     try {
       const front = !existing && photo ? await upload(photo) : null
@@ -60,10 +64,11 @@ export default function SealedNew() {
         items: [{
           ...(existing ? { card_id: existing.id } : { card: { kind: 'sealed', sealed_category: category, name: name.trim(), language, collection: collection.trim(), notes: notes.trim(), front_path: front } }),
           units: costs.map((x) => ({ cost: x })),
+          listing: listingPayload(listing),
         }],
       })
-      setDone({ id, n, total })
-      toast({ kind: 'success', title: 'Produto selado registrado' })
+      setDone({ id, n, total, listed: listing.publish })
+      toast({ kind: 'success', title: listing.publish ? 'Produto registrado e anunciado' : 'Produto selado registrado' })
     } catch (e) {
       setErr(errorMessage(e))
     } finally {
@@ -73,9 +78,9 @@ export default function SealedNew() {
 
   if (done)
     return (
-      <Done pose="collector" title="Produto registrado" actions={[{ to: `/aquisicoes/${done.id}`, label: kind === 'purchase' ? 'Ver compra' : 'Ver entrada', primary: true }, { to: '/estoque?tipo=sealed', label: 'Ver selados no estoque' }]}>
-        <p className="tabular">{done.n} {done.n === 1 ? 'unidade lacrada entrou' : 'unidades lacradas entraram'} no estoque · {money(done.total)}.</p>
-        <button type="button" onClick={() => (setDone(null), setName(''), setPhoto(null), setQty('1'), setCost(''), setDescription(''), setNotes(''), newKey())} className="mt-3 font-semibold text-accent-text hover:underline">Registrar outro produto</button>
+      <Done pose="collector" title="Produto registrado" actions={[{ to: `/aquisicoes/${done.id}`, label: kind === 'purchase' ? 'Ver compra' : 'Ver entrada', primary: true }, done.listed ? { to: '/anuncios', label: 'Ver anúncios' } : { to: '/estoque?tipo=sealed', label: 'Ver selados no estoque' }]}>
+        <p className="tabular">{done.n} {done.n === 1 ? 'unidade lacrada entrou' : 'unidades lacradas entraram'} no estoque · {money(done.total)}{done.listed ? ' · anúncio publicado' : ''}.</p>
+        <button type="button" onClick={() => (setDone(null), setName(''), setPhoto(null), setQty('1'), setCost(''), setDescription(''), setNotes(''), setListing(emptyListing()), newKey())} className="mt-3 font-semibold text-accent-text hover:underline">Registrar outro produto</button>
       </Done>
     )
 
@@ -147,8 +152,11 @@ export default function SealedNew() {
               <Field label="Descrição" optional>{(p) => <Input id={p.id} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} className="h-11" placeholder="Ex.: compra na distribuidora" />}</Field>
             </div>
           </Panel>
+          <Panel title="Anúncio">
+            <ListingOption value={listing} onChange={setListing} units={Number.isInteger(n) && n > 0 ? n : 0} cardId={existing?.id} image={existing ? (existing.front_path || existing.api_image ? 'own' : 'none') : photo ? 'own' : 'none'} />
+          </Panel>
         </div>
-        <Summary footer={<>{err && <p role="alert" className="mb-3 rounded-2xl bg-danger-soft p-3 text-[14px] text-danger">{err}</p>}<Button size="lg" className="w-full" loading={busy} onClick={save}>Registrar produto</Button></>}>
+        <Summary footer={<>{err && <p role="alert" className="mb-3 rounded-2xl bg-danger-soft p-3 text-[14px] text-danger">{err}</p>}<Button size="lg" className="w-full" loading={busy} onClick={save}>{listing.publish ? 'Registrar e anunciar' : 'Registrar produto'}</Button></>}>
           <Row label="Produto" value={existing?.name ?? (name.trim() || '—')} sub={existing ? sealedLabel(existing.sealed_category) : sealedLabel(category)} />
           <Row label="Unidades lacradas" value={Number.isInteger(n) && n > 0 ? n : '—'} />
           <Row strong label={kind === 'purchase' ? 'Saída de caixa' : 'Custo em estoque'} value={money(total)} />

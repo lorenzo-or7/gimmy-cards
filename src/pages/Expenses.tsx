@@ -189,7 +189,7 @@ function NewExpense({ open, onClose }: { open: boolean; onClose(): void }) {
         <fieldset>
           <legend className="mb-2 text-sm font-medium">Categoria</legend>
           <div role="radiogroup" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {[...EXPENSE_CATEGORIES, { value: 'cartas' as const, label: CARD_PURCHASES_LABEL, hint: 'Cartas para o estoque' }].map((c) => (
+            {[...EXPENSE_CATEGORIES, { value: 'cartas' as const, label: CARD_PURCHASES_LABEL, hint: 'Cartas e selados para o estoque' }].map((c) => (
               <button key={c.value} type="button" role="radio" aria-checked={category === c.value} onClick={() => setCategory(c.value)} className={cx('rounded-2xl border px-3 py-2.5 text-left', category === c.value ? 'border-accent bg-accent-soft' : 'border-line-strong hover:border-accent/50')}>
                 <span className="block text-[14.5px] font-semibold">{c.label}</span>
                 <span className="block text-[12.5px] text-muted">{c.hint}</span>
@@ -199,7 +199,7 @@ function NewExpense({ open, onClose }: { open: boolean; onClose(): void }) {
         </fieldset>
         {category === 'cartas' ? (
           <div className="rounded-2xl bg-surface-2/70 p-4 text-[14px] text-muted">
-            <p>Compra de cartas é registrada como aquisição: as cartas entram no estoque e o valor pago sai do caixa automaticamente, sem criar uma despesa repetida.</p>
+            <p>Compra de estoque (cartas e selados) é registrada como aquisição: os itens entram no estoque e o valor pago sai do caixa automaticamente, sem criar uma despesa repetida.</p>
             <ButtonLink to="/aquisicoes/compra" className="mt-3" icon={<ShoppingCart className="size-4" />}>Registrar compra de cartas</ButtonLink>
           </div>
         ) : (

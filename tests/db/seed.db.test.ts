@@ -66,6 +66,37 @@ describe('demo seed (runs entirely through the real SQL functions)', () => {
     expect(n(d.stock.investment)).toBe(inv)
   })
 
+  it('trades: received items cost exactly what was given plus cash paid minus cash received', async () => {
+    const trades = await db.query<{ id: string; given_cost: string; cash_paid: string; cash_received: string; cost_basis: string; book: string; received: string }>(`
+      select t.id, t.given_cost, t.cash_paid, t.cash_received, t.cost_basis,
+             (select sum(g.book_cost) from public.inv_trade_given g where g.trade_id = t.id) book,
+             (select sum(u.cost) from public.inv_units u where u.trade_id = t.id) received
+      from public.inv_trades t`)
+    expect(trades.rows).toHaveLength(3)
+    for (const t of trades.rows) {
+      expect(n(t.book)).toBe(n(t.given_cost))
+      expect(n(t.cost_basis)).toBeCloseTo(n(t.given_cost) + n(t.cash_paid) - n(t.cash_received), 2)
+      expect(n(t.received)).toBeCloseTo(n(t.cost_basis), 2)
+    }
+    // the three stories in the seed: 610 + 4 + 150 paid; 380 − 60 received; 175 − 40 received
+    expect(trades.rows.map((t) => n(t.cost_basis)).sort((a, b) => a - b)).toEqual([135, 320, 764])
+  })
+
+  it('dashboard over the whole history equals the records, and stock counts match the units', async () => {
+    await db.as(hebert)
+    const from = daysAgo(200)
+    const d = await db.rpc<{ current: Record<string, string>; stock: Record<string, string> }>('fin_dashboard', [from, today()])
+    const sum = async (sql: string) => n((await db.one<{ v: string }>(sql, [from, today()])).v)
+    expect(n(d.current.revenue)).toBe(await sum(`select coalesce(sum(i.price),0) v from public.inv_sales s join public.inv_sale_items i on i.sale_id = s.id where s.status='confirmed' and s.occurred_on between $1 and $2`))
+    expect(n(d.current.expenses)).toBe(await sum(`select coalesce(sum(amount),0) v from public.fin_expenses where status='active' and occurred_on between $1 and $2`))
+    expect(n(d.current.profit)).toBeCloseTo(n(d.current.revenue) - n(d.current.cogs) - n(d.current.expenses) - n(d.current.writeoffs) + n(d.current.trade_gain), 2)
+    // the write-off of the damaged Psyduck (cost 4) is in the period
+    expect(n(d.current.writeoffs)).toBe(4)
+    const count = async (st: string) => n((await db.one<{ v: number }>(`select count(*)::int v from public.inv_units where status = '${st}'`)).v)
+    expect(n(d.stock.available)).toBe(await count('available'))
+    expect(n(d.stock.reserved)).toBe(await count('reserved'))
+  })
+
   it('today has activity (purchase and sale) and no record is dated in the future', async () => {
     await db.as(hebert)
     const d = await db.rpc<{ current: Record<string, string> }>('fin_dashboard', [today(), today()])

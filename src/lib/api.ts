@@ -48,12 +48,18 @@ export interface UnitInput {
   notes?: string
 }
 export type CardInput = Partial<Omit<CardBase, 'id' | 'source'>> & { name: string; language: CardBase['language']; api_snapshot?: unknown }
+/** Price is required when publish is true; never derived from the cost. */
+export interface ListingOnRegister {
+  publish: boolean
+  price: number
+}
 export interface AcquisitionInput {
   kind: AcquisitionKind
   client_key: string
   occurred_on: string
   description?: string
-  items: { card_id?: string; card?: CardInput; units: UnitInput[] }[]
+  /** listing: V9.2, create/update and publish the marketplace listing in the same operation */
+  items: { card_id?: string; card?: CardInput; units: UnitInput[]; listing?: ListingOnRegister }[]
   expenses?: { category: ExpenseCategory; amount: number; description?: string }[]
 }
 export interface SaleInput {
@@ -73,7 +79,7 @@ export interface TradeInput {
   cash_paid: number
   cash_received: number
   /** assigned_value is per unit; qty defaults to 1 */
-  received: { card_id?: string; card?: CardInput; condition?: CardCondition; qty?: number; assigned_value: number }[]
+  received: { card_id?: string; card?: CardInput; condition?: CardCondition; qty?: number; assigned_value: number; listing?: ListingOnRegister }[]
 }
 export interface CardFilters {
   search?: string

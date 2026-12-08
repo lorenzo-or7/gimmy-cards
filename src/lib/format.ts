@@ -86,7 +86,7 @@ export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string; hint: 
 ]
 /** Names used before V7, mapped for old history entries. */
 const LEGACY_EXPENSE: Record<string, string> = { frete: 'Envios', embalagem: 'Compra de produtos', material: 'Compra de produtos', taxa_venda: 'Outros', operacional: 'Outros', outra: 'Outros' }
-export const CARD_PURCHASES_LABEL = 'Compra de cartas'
+export const CARD_PURCHASES_LABEL = 'Compra de estoque'
 export const expenseLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.value === c)?.label ?? (c === 'cartas' ? CARD_PURCHASES_LABEL : LEGACY_EXPENSE[c] ?? c)
 export const ACQ_LABEL: Record<string, string> = { purchase: 'Compra', manual: 'Estoque existente', import: 'Importação', trade: 'Troca' }
 /** Human references: C-0007 (purchase), E-0003 (entry/import), T-0002, V-0012, D-0004, #0031 (unit) */

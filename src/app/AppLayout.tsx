@@ -9,6 +9,7 @@ import { useAuth, useBackend } from '@/app/providers'
 import { DemoBar, Logo, ThemeToggle, useDismiss } from '@/components/layout/Chrome'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { cx, Spinner } from '@/components/ui'
+import { BASE } from '@/lib/paths'
 
 type Item = { to: string; icon: typeof Layers; label: string; end?: boolean }
 const GROUPS: { label: string | null; items: Item[] }[] = [
@@ -234,7 +235,7 @@ function MobileNav() {
               </div>
               {sheet === 'more' && (
                 <>
-                  <a href={import.meta.env.BASE_URL} target="_blank" rel="noopener" className="mt-1 flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-surface-2">
+                  <a href={BASE} target="_blank" rel="noopener" className="mt-1 flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-surface-2">
                     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted"><ExternalLink aria-hidden className="size-[18px]" /></span>
                     <span className="text-[15px] font-semibold">Abrir marketplace</span>
                   </a>
@@ -319,7 +320,7 @@ export default function AppLayout() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <a href={import.meta.env.BASE_URL} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-muted hover:bg-surface-2 hover:text-ink">
+            <a href={BASE} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-muted hover:bg-surface-2 hover:text-ink">
               <Store aria-hidden className="size-4" /> Marketplace
             </a>
             <ThemeToggle />

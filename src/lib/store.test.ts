@@ -34,6 +34,13 @@ describe('WhatsApp message', () => {
     expect(itemDetails(item({ kind: 'sealed', collection: '', category: 'blister', condition: null, language: 'ING' }))).toBe('Blister · ING')
   })
 
+  it('on the demo site the message starts with a test header, so it is never taken as a real order', () => {
+    const msg = whatsappMessage([{ qty: 1, item: item({ name: 'Mew', price: 30 }) }], { demo: true })
+    expect(msg.split('\n').slice(0, 3)).toEqual(['*[TESTE · site de demonstração]*', 'Produtos e preços fictícios. Esta mensagem não é um pedido real.', ''])
+    expect(msg).toContain('*Total: R$ 30,00*')
+    expect(whatsappMessage([{ qty: 1, item: item({ name: 'Mew', price: 30 }) }])).not.toContain('TESTE')
+  })
+
   it('builds the wa.me link with the message encoded (line breaks included) and the configured number', () => {
     const href = whatsappHref('Olá!\n1. *Pikachu* & cia #1')
     expect(href.startsWith(`${WHATSAPP_URL}?text=`)).toBe(true)

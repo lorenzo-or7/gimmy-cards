@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react'
 import type { PublicItem } from './types'
 import { money, sealedLabel } from './format'
+import { asset } from './paths'
 
 /** Defaults; the live values come from the store settings (editable in Configurações). */
 export const WHATSAPP_NUMBER = '5541991321991'
@@ -34,11 +35,11 @@ export const WHATSAPP_GROUP_URL = 'https://chat.whatsapp.com/Dp4ytYmoLYB9TMrAKZR
  * There is no reliable member count, date or winner in the system, so none is shown.
  */
 export const RAFFLES = [
-  { members: 100, prize: 'Triple 30 anos', language: 'PT-BR', image: `${import.meta.env.BASE_URL}sorteios/100-triple-30-anos-ptbr.webp`, done: true },
-  { members: 250, prize: 'Box Pôster 30 anos', language: 'PT-BR', image: `${import.meta.env.BASE_URL}sorteios/250-box-poster-30-anos-ptbr.webp`, done: true },
-  { members: 500, prize: 'ETB 30 anos', language: 'PT-BR', image: `${import.meta.env.BASE_URL}sorteios/500-etb-30-anos-ptbr.webp`, done: false },
-  { members: 750, prize: 'Box Binder 30 anos', language: 'Inglês', image: `${import.meta.env.BASE_URL}sorteios/750-box-binder-30-anos-ingles.webp`, done: false },
-  { members: 1000, prize: 'ETB 30 anos', language: 'Inglês', image: `${import.meta.env.BASE_URL}sorteios/1000-etb-30-anos-ingles.webp`, done: false },
+  { members: 100, prize: 'Triple 30 anos', language: 'PT-BR', image: asset('/sorteios/100-triple-30-anos-ptbr.webp'), done: true },
+  { members: 250, prize: 'Box Pôster 30 anos', language: 'PT-BR', image: asset('/sorteios/250-box-poster-30-anos-ptbr.webp'), done: true },
+  { members: 500, prize: 'ETB 30 anos', language: 'PT-BR', image: asset('/sorteios/500-etb-30-anos-ptbr.webp'), done: false },
+  { members: 750, prize: 'Box Binder 30 anos', language: 'Inglês', image: asset('/sorteios/750-box-binder-30-anos-ingles.webp'), done: false },
+  { members: 1000, prize: 'ETB 30 anos', language: 'Inglês', image: asset('/sorteios/1000-etb-30-anos-ingles.webp'), done: false },
 ] as const
 
 // ---------------------------------------------------------------------
@@ -144,7 +145,13 @@ export function itemDetails(i: Pick<PublicItem, 'kind' | 'collection' | 'card_nu
  *   *Total: R$ 67,00*
  *   Gostaria de combinar a compra!
  */
-export function whatsappMessage(lines: { qty: number; item: PublicItem }[]) {
+/**
+ * First lines of messages sent from the evaluation (demo) site: the WhatsApp
+ * number is the store's real one, so a test can never be taken as a real order.
+ */
+export const DEMO_WHATSAPP_HEADER = ['*[TESTE · site de demonstração]*', 'Produtos e preços fictícios. Esta mensagem não é um pedido real.', '']
+
+export function whatsappMessage(lines: { qty: number; item: PublicItem }[], opts: { demo?: boolean } = {}) {
   const ok = lines.filter((l) => l.item.availability !== 'unavailable')
   const rows = ok.flatMap((l, n) => {
     const price = l.qty > 1 ? `${l.qty} × ${money(l.item.price)} = ${money(l.qty * l.item.price)}` : money(l.item.price)
@@ -153,7 +160,7 @@ export function whatsappMessage(lines: { qty: number; item: PublicItem }[]) {
     return details ? [head, details] : [head]
   })
   const total = ok.reduce((a, l) => a + l.qty * l.item.price, 0)
-  return ['Olá! Tenho interesse nestes produtos:', '', ...rows, '', `*Total: ${money(total)}*`, 'Gostaria de combinar a compra!'].join('\n').replace(/\u00a0/g, ' ')
+  return [...(opts.demo ? DEMO_WHATSAPP_HEADER : []), 'Olá! Tenho interesse nestes produtos:', '', ...rows, '', `*Total: ${money(total)}*`, 'Gostaria de combinar a compra!'].join('\n').replace(/\u00a0/g, ' ')
 }
 
 export const whatsappHref = (text: string, c: Contact = DEFAULT_CONTACT) => `${waUrl(c)}?text=${encodeURIComponent(text)}`

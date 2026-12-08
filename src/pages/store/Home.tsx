@@ -8,6 +8,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { store } from '@/lib/api'
 import { SEALED_CATEGORIES } from '@/lib/format'
 import { useContact } from '@/hooks/useContact'
+import { waUrl } from '@/lib/store'
 import type { PublicItem } from '@/lib/types'
 import { Hero } from './Hero'
 import { RaffleGrid } from './Raffles'
@@ -51,7 +52,7 @@ function Rail({ items, loading }: { items: PublicItem[]; loading: boolean }) {
 }
 
 export default function Home() {
-  const { whatsappUrl } = useContact()
+  const { whatsappUrl, follow } = useContact()
   const featured = useQuery('store:featured', () => store.catalog({ featured: true, limit: 10 }), { live: { topic: 'any' } })
   const latest = useQuery('store:latest', () => store.catalog({ kind: 'card', sort: 'featured', limit: 10 }), { live: { topic: 'any' } })
   const sealed = useQuery('store:sealed', () => store.catalog({ kind: 'sealed', limit: 5 }), { live: { topic: 'any' } })
@@ -136,7 +137,7 @@ export default function Home() {
           <div className="flex flex-col items-center gap-5 text-center">
             <Mascot pose="waving" width={200} className="w-[160px] sm:w-[200px]" />
             <div className="flex flex-wrap justify-center gap-2">
-              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-full bg-[#25d366] px-5 text-[15px] font-semibold text-[#073b1d] transition-transform active:scale-[.97]">
+              <a href={whatsappUrl} onClick={follow(waUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-full bg-[#25d366] px-5 text-[15px] font-semibold text-[#073b1d] transition-transform active:scale-[.97]">
                 <WhatsAppIcon className="size-5" /> Falar no WhatsApp <span className="sr-only">(abre em nova aba)</span>
               </a>
               <Link to="/carrinho" className="inline-flex h-12 items-center gap-2 rounded-full border border-line-strong px-5 text-[15px] font-semibold hover:border-accent">

@@ -12,7 +12,8 @@ import { Logo, ThemeToggle } from '@/components/layout/Chrome'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { cx, Spinner } from '@/components/ui'
 import { useContact } from '@/hooks/useContact'
-import { useCart } from '@/lib/store'
+import { useCart, waUrl, type Contact } from '@/lib/store'
+import { asset } from '@/lib/paths'
 
 function useScrolled(y = 8) {
   const [s, setS] = useState(false)
@@ -53,7 +54,7 @@ function CartButton({ compact }: { compact?: boolean }) {
 
 function StoreHeader() {
   const scrolled = useScrolled()
-  const { whatsappUrl } = useContact()
+  const { whatsappUrl, follow } = useContact()
   return (
     <header className="safe-top fixed inset-x-0 top-0 z-50">
       <div className="shell hidden pt-3 lg:block">
@@ -69,7 +70,7 @@ function StoreHeader() {
             <Logo size="nav" className="transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] group-hover:-translate-y-px group-hover:scale-[1.035]" />
           </Link>
           <div className="flex min-w-0 items-center justify-end gap-1">
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="hidden h-10 items-center rounded-full px-3 text-[15px] font-medium text-muted hover:text-ink xl:inline-flex">Fale conosco</a>
+            <a href={whatsappUrl} onClick={follow(waUrl)} target="_blank" rel="noopener noreferrer" className="hidden h-10 items-center rounded-full px-3 text-[15px] font-medium text-muted hover:text-ink xl:inline-flex">Fale conosco</a>
             <ThemeToggle variant="icon" />
             <Link to="/entrar" aria-label="Área da equipe (login)" title="Área da equipe" className="grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-ink/[.07] hover:text-ink">
               <LockKeyhole aria-hidden className="size-[18px]" />
@@ -191,8 +192,8 @@ export function FloatingContact() {
   }, [open])
   if (loc.pathname === '/carrinho') return null // the cart already leads to WhatsApp
   const links = [
-    { href: c.whatsappUrl, label: 'WhatsApp', hint: c.whatsappDisplay, Icon: WhatsAppIcon, cls: 'bg-[#25d366] text-[#073b1d]' },
-    { href: c.instagram, label: 'Instagram', hint: c.instagramHandle, Icon: InstagramIcon, cls: 'bg-[radial-gradient(circle_at_30%_110%,#fdf497_0%,#fd5949_45%,#d6249f_60%,#285aeb_90%)] text-white' },
+    { href: c.whatsappUrl, build: waUrl, label: 'WhatsApp', hint: c.whatsappDisplay, Icon: WhatsAppIcon, cls: 'bg-[#25d366] text-[#073b1d]' },
+    { href: c.instagram, build: (x: Contact) => x.instagram, label: 'Instagram', hint: c.instagramHandle, Icon: InstagramIcon, cls: 'bg-[radial-gradient(circle_at_30%_110%,#fdf497_0%,#fd5949_45%,#d6249f_60%,#285aeb_90%)] text-white' },
   ]
   return (
     <div ref={ref} className={cx('fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2.5 transition-[opacity,transform] duration-300 lg:right-6 lg:bottom-6', aside && !open && 'pointer-events-none translate-y-3 opacity-0')} inert={aside && !open ? true : undefined}>
@@ -201,7 +202,7 @@ export function FloatingContact() {
           <motion.ul id="contact-menu" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }} className="flex flex-col items-end gap-2">
             {links.map((l, i) => (
               <motion.li key={l.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 * (links.length - i) }}>
-                <a href={l.href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-full border border-line-strong bg-bg-elevated py-1.5 pr-1.5 pl-4 shadow-pop transition-transform hover:-translate-y-px">
+                <a href={l.href} onClick={c.follow(l.build)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-full border border-line-strong bg-bg-elevated py-1.5 pr-1.5 pl-4 shadow-pop transition-transform hover:-translate-y-px">
                   <span className="text-right leading-tight">
                     <span className="block text-[14.5px] font-semibold">{l.label}</span>
                     <span className="block text-[12px] text-subtle">{l.hint}</span>
@@ -237,17 +238,18 @@ function DemoNotice() {
   const backend = useBackend()
   if (backend.mode !== 'demo') return null
   return (
-    <div className="border-b border-gold/30 bg-gold-soft px-4 py-2 text-center text-[13px] text-ink lg:mx-auto lg:mt-2 lg:max-w-[1320px] lg:rounded-2xl lg:border">
-      <b>Demonstração local.</b> <span className="sm:hidden">Dados só neste navegador; o WhatsApp abre o número real.</span><span className="hidden sm:inline">Catálogo e carrinho existem só neste navegador e não são compartilhados entre aparelhos. O botão do WhatsApp abre o número real da Gimmy Cards: confira a mensagem antes de enviar.</span>
-    </div>
+    <p className="shell flex items-start justify-center gap-2 py-2 text-center text-[12.5px] leading-snug text-subtle">
+      <span aria-hidden className="mt-[0.4em] size-1.5 shrink-0 rounded-full bg-gold" />
+      <span><span className="font-semibold text-muted">Ambiente de demonstração</span> · dados fictícios<span className="max-sm:hidden">, salvos só neste navegador. O WhatsApp abre o número real da loja</span>.</span>
+    </p>
   )
 }
 
 function StoreFooter() {
-  const c = useContact()
-  const cols: { title: string; links: [string, string, boolean?][] }[] = [
+  const contact = useContact()
+  const cols: { title: string; links: [string, string, ((x: Contact) => string)?][] }[] = [
     { title: 'Loja', links: [['Cartas avulsas', '/catalogo'], ['Produtos selados', '/selados'], ['Carrinho', '/carrinho']] },
-    { title: 'Comunidade', links: [['Sorteios', '/sorteios'], ['Instagram', c.instagram, true], ['WhatsApp', c.whatsappUrl, true]] },
+    { title: 'Comunidade', links: [['Sorteios', '/sorteios'], ['Instagram', contact.instagram, (x: Contact) => x.instagram], ['WhatsApp', contact.whatsappUrl, waUrl]] },
     { title: 'Informações', links: [['Como comprar', '/#como-comprar'], ['Privacidade', '/privacidade'], ['Área da equipe', '/entrar']] },
   ]
   return (
@@ -266,7 +268,7 @@ function StoreFooter() {
                   {c.links.map(([l, h, ext]) => (
                     <li key={l}>
                       {ext ? (
-                        <a href={h} target="_blank" rel="noopener noreferrer" className="group inline-flex items-center gap-1 text-[15px] text-muted hover:text-ink">{l}<ArrowUpRight aria-hidden className="size-3.5" /><span className="sr-only">(abre em nova aba)</span></a>
+                        <a href={h} onClick={contact.follow(ext)} target="_blank" rel="noopener noreferrer" className="group inline-flex items-center gap-1 text-[15px] text-muted hover:text-ink">{l}<ArrowUpRight aria-hidden className="size-3.5" /><span className="sr-only">(abre em nova aba)</span></a>
                       ) : (
                         <Link to={h} className="text-[15px] text-muted transition-colors hover:text-ink">{l}</Link>
                       )}
@@ -280,7 +282,7 @@ function StoreFooter() {
         <div className="mt-14 flex flex-col gap-6 border-t border-line pt-7 md:flex-row md:items-center md:justify-between">
           <p className="text-[14px] text-subtle">© {new Date().getFullYear()} Gimmy Cards · Preços sujeitos a confirmação pelo WhatsApp.</p>
           <a href="https://lorenzo-or7.github.io/" target="_blank" rel="noopener noreferrer" aria-label="Or7, idealizado e desenvolvido por Lorenzo Orsetti (abre em nova aba)" className="inline-flex items-center self-start rounded-xl p-1.5 opacity-80 transition-opacity hover:opacity-100 md:self-auto">
-            <img src={`${import.meta.env.BASE_URL}brand/or7-assinatura.webp`} alt="Or7, idealizado e desenvolvido por Lorenzo Orsetti" width={720} height={102} className="h-auto w-[196px] sm:w-[220px]" loading="lazy" draggable={false} />
+            <img src={asset('/brand/or7-assinatura.webp')} alt="Or7, idealizado e desenvolvido por Lorenzo Orsetti" width={720} height={102} className="h-auto w-[196px] sm:w-[220px]" loading="lazy" draggable={false} />
           </a>
         </div>
       </div>

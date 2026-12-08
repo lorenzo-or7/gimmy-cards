@@ -9,6 +9,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { store } from '@/lib/api'
 import { conditionLabel, CONDITIONS, languageMeta, money, sealedLabel } from '@/lib/format'
 import { useContact } from '@/hooks/useContact'
+import { isSupabaseConfigured } from '@/lib/backend'
 import { cart, useCart, whatsappHref, whatsappMessage } from '@/lib/store'
 import { ProductGallery } from './Gallery'
 import { AvailabilityTag, QtyStepper } from './StoreBits'
@@ -18,7 +19,7 @@ export default function Product() {
   const { id = '' } = useParams()
   const q = useQuery(`store:item:${id}`, () => store.item(id), { live: { topic: 'any' } })
   const { lines } = useCart()
-  const { contact } = useContact()
+  const { contact, follow } = useContact()
   const [qty, setQty] = useState(1)
   const [added, setAdded] = useState(false)
   const it = q.data
@@ -122,7 +123,8 @@ export default function Product() {
           )}
           {!out && (
             <a
-              href={whatsappHref(whatsappMessage([{ qty, item: it }]), contact)}
+              href={whatsappHref(whatsappMessage([{ qty, item: it }], { demo: !isSupabaseConfigured }), contact)}
+              onClick={follow((c) => whatsappHref(whatsappMessage([{ qty, item: it }], { demo: !isSupabaseConfigured }), c))}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-4 inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-4 text-[14.5px] font-semibold hover:border-[#25d366]"

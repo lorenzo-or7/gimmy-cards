@@ -5,6 +5,7 @@ import { useBackend } from '@/app/providers'
 import type { DemoAccount } from '@/lib/backend'
 import { Lock } from 'lucide-react'
 import { Logo, ThemeToggle } from '@/components/layout/Chrome'
+import { asset } from '@/lib/paths'
 
 /**
  * Private sign-in. Brand panel (atmosphere + waving dragon) beside a focused
@@ -19,13 +20,13 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
       </div>
       <main className="mx-auto grid max-w-[1080px] overflow-hidden rounded-[32px] border border-line-strong bg-bg-elevated shadow-pop lg:min-h-[600px] lg:grid-cols-[1fr_1.05fr]">
         <aside className="relative hidden overflow-hidden border-r border-line lg:flex lg:flex-col lg:justify-between lg:p-10">
-          <div aria-hidden className="absolute inset-0 bg-cover bg-center opacity-60 [mask-image:linear-gradient(160deg,black_20%,transparent_85%)]" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}brand/atmosfera.webp)` }} />
+          <div aria-hidden className="absolute inset-0 bg-cover bg-center opacity-60 [mask-image:linear-gradient(160deg,black_20%,transparent_85%)]" style={{ backgroundImage: `url(${asset('/brand/atmosfera.webp')})` }} />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-bg-elevated via-bg-elevated/40 to-transparent" />
           <div className="relative">
             <p className="t-eyebrow">Gestão Gimmy Cards</p>
             <p className="mt-3 max-w-sm text-[2.1rem] leading-[1.06] font-bold">Estoque, vendas e lucro no mesmo lugar.</p>
           </div>
-          <img src={`${import.meta.env.BASE_URL}mascot/acenando.webp`} alt="" aria-hidden width={894} height={1248} className="mascot-wave relative mx-auto my-6 h-auto w-[200px] select-none" draggable={false} />
+          <img src={asset('/mascot/acenando.webp')} alt="" aria-hidden width={894} height={1248} className="mascot-wave relative mx-auto my-6 h-auto w-[200px] select-none" draggable={false} />
           <p className="relative flex items-center gap-2 text-[14px] text-muted">
             <Lock aria-hidden className="size-4 text-accent-text" /> Área restrita à equipe. Cada operação fica registrada com o seu nome.
           </p>

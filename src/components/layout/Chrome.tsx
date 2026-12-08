@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { FlaskConical, Moon, RotateCcw, Sun } from 'lucide-react'
+import { Moon, RotateCcw, Sun } from 'lucide-react'
 import { useAuth, useBackend, useTheme, useToast } from '@/app/providers'
 import { cx } from '@/components/ui'
+import { asset } from '@/lib/paths'
 
 /** Official logo, never stretched: width drives height via the intrinsic ratio (752×632). */
 export function Logo({ className, size = 'md' }: { className?: string; size?: 'xs' | 'nav' | 'sm' | 'md' | 'lg' }) {
   const w = { xs: 60, nav: 66, sm: 76, md: 104, lg: 220 }[size]
   return (
     <img
-      src={size === 'lg' ? `${import.meta.env.BASE_URL}brand/gimmy-cards-logo.webp` : `${import.meta.env.BASE_URL}brand/gimmy-cards-logo-sm.webp`}
+      src={asset(size === 'lg' ? '/brand/gimmy-cards-logo.webp' : '/brand/gimmy-cards-logo-sm.webp')}
       alt="Gimmy Cards"
       width={w}
       height={Math.round(w * (632 / 752))}
@@ -155,10 +156,11 @@ export function DemoBar({ className }: { className?: string }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-full border border-gold/50 bg-gold-soft px-3.5 text-[13px] font-semibold text-gold-text shadow-soft"
+        title="Trocar perfil ou restaurar os dados de exemplo"
+        className="flex h-8 items-center gap-2 rounded-full border border-line-strong bg-bg-elevated/95 px-3 text-[12.5px] font-medium text-muted shadow-soft hover:text-ink"
       >
-        <FlaskConical aria-hidden className="size-4" />
-        DEMO{profile ? ` · ${profile.full_name.split(' ')[0]}` : ''}
+        <span aria-hidden className="size-1.5 rounded-full bg-gold" />
+        Ambiente de demonstração{profile && <span className="max-sm:hidden"> · {profile.full_name.split(' ')[0]}</span>}
       </button>
     </div>
   )

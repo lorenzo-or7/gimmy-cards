@@ -2,7 +2,7 @@
  * Interest cart. Validates price and availability on load and again before
  * opening WhatsApp. Nothing is reserved, sold or charged here.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, RefreshCw, Trash2 } from 'lucide-react'
 import { Mascot } from '@/components/brand/Mascot'
@@ -10,7 +10,8 @@ import { ButtonLink, cx } from '@/components/ui'
 import { store } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { money, sealedLabel } from '@/lib/format'
-import { useContact } from '@/hooks/useContact'
+import { freshContact, openExternal } from '@/hooks/useContact'
+import { isSupabaseConfigured } from '@/lib/backend'
 import { cart, useCart, whatsappHref, whatsappMessage, type CartLine } from '@/lib/store'
 import type { PublicItem } from '@/lib/types'
 import { AvailabilityTag, ItemArt, ItemMeta, QtyStepper } from './StoreBits'
@@ -43,7 +44,6 @@ async function validate(lines: CartLine[]): Promise<string[]> {
 
 export default function Cart() {
   const { lines } = useCart()
-  const { contact } = useContact()
   const [check, setCheck] = useState<Check>({ status: 'idle', changes: [] })
   useEffect(() => {
     document.title = 'Carrinho · Gimmy Cards'
@@ -69,16 +69,21 @@ export default function Cart() {
   const total = useMemo(() => ok.reduce((a, l) => a + l.qty * l.item.price, 0), [ok])
   const units = ok.reduce((a, l) => a + l.qty, 0)
 
+  const sending = useRef(false)
   const send = async () => {
-    // re-check right before building the message; any change stops and is shown first
-    const changes = await run()
-    const now = cart.lines().filter((l) => l.item.availability !== 'unavailable')
-    if (changes === null || changes.length > 0 || now.length === 0) return
-    const url = whatsappHref(whatsappMessage(now), contact)
-    // with 'noopener' window.open always returns null, so the opener is cleared by hand
-    const w = window.open(url, '_blank')
-    if (w) w.opener = null
-    else window.location.href = url
+    // one send at a time: a double tap must not open two conversations
+    if (sending.current) return
+    sending.current = true
+    try {
+      // re-check stock and read the configured number right before building the message;
+      // any stock change stops and is shown first
+      const [changes, contact] = await Promise.all([run(), freshContact()])
+      const now = cart.lines().filter((l) => l.item.availability !== 'unavailable')
+      if (changes === null || changes.length > 0 || now.length === 0) return
+      openExternal(whatsappHref(whatsappMessage(now, { demo: !isSupabaseConfigured }), contact))
+    } finally {
+      sending.current = false
+    }
   }
 
   if (!lines.length)
@@ -174,6 +179,7 @@ export default function Cart() {
               <li>Os itens não ficam reservados e nada é cobrado pelo site.</li>
               <li>Preço e disponibilidade são confirmados pela equipe na conversa.</li>
               <li>O carrinho fica salvo só neste aparelho.</li>
+              {!isSupabaseConfigured && <li className="font-semibold text-muted">Demonstração: a mensagem sai marcada como teste, com produtos fictícios.</li>}
             </ul>
             <button type="button" onClick={() => cart.clear()} className="mt-4 text-[13px] font-semibold text-muted hover:text-danger">Esvaziar carrinho</button>
           </div>

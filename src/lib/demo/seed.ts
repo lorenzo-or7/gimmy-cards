@@ -18,7 +18,7 @@ type Cond = 'M' | 'NM' | 'SP' | 'MP' | 'HP' | 'DM'
 /**
  * photo: false = no image at all ("Sem imagem" placeholder);
  * api = card identified on TCGdex (real id + image URL, checked on 25/11/2026);
- * cards without api keep a generated picture as their own catalog image.
+ * cards without api show the "Sem imagem" placeholder (no invented artwork).
  */
 interface CardSeed { name: string; pokemon: string; collection: string; card_number: string; language: Lang; photo?: boolean; api?: ['pt' | 'en' | 'ja', string, string] }
 const TCG = 'https://assets.tcgdex.net/'
@@ -49,7 +49,6 @@ const C: Record<string, CardSeed> = {
   vulpix: { name: 'Vulpix', pokemon: 'Vulpix', collection: '151', card_number: '037/165', language: 'BR', api: ['pt', 'sv03.5-037', 'pt/sv/sv03.5/037'] },
 }
 
-/** Sealed products (V8). */
 /** Sealed products (V8). Images are the real product photos sent by the owner (public/produtos); the Pikachu box has none. */
 const S: Record<string, { name: string; sealed_category: string; language: Lang; collection: string; image?: string }> = {
   etb: { name: 'Elite Trainer Box Fábulas Nebulosas', sealed_category: 'etb', language: 'BR', collection: 'Fábulas Nebulosas', image: '/produtos/etb-fabulas-nebulosas.webp' },
