@@ -1,4 +1,4 @@
-import type { CardCondition, CardLanguage, LotStatus, OrderStatus, ShipmentStatus, StoredStatus, TransferStatus } from './types'
+import type { Availability, CardCondition, CardLanguage, ExpenseCategory, SealedCategory, UnitStatus } from './types'
 
 export const TZ = 'America/Sao_Paulo'
 
@@ -46,46 +46,60 @@ export const LANGUAGES: { value: CardLanguage; label: string; flag: string; name
   { value: 'ING', label: 'ING', flag: '🇺🇸', name: 'Inglês' },
   { value: 'JAP', label: 'JAP', flag: '🇯🇵', name: 'Japonês' },
   { value: 'CNH', label: 'CNH', flag: '🇨🇳', name: 'Chinês' },
+  { value: 'OUTRO', label: 'Outro', flag: '🌐', name: 'Outro idioma' },
 ]
-export const conditionLabel = (c: CardCondition) => CONDITIONS.find((x) => x.value === c)?.label ?? c
+export const conditionLabel = (c: CardCondition | null) => (c ? CONDITIONS.find((x) => x.value === c)?.label ?? c : 'Lacrado')
+/** Sealed product categories (V8, provisional list to be validated by the team). */
+export const SEALED_CATEGORIES: { value: SealedCategory; label: string; short: string }[] = [
+  { value: 'etb', label: 'Elite Trainer Box', short: 'ETB' },
+  { value: 'booster_box', label: 'Booster Box', short: 'Booster Box' },
+  { value: 'mini_booster_box', label: 'Mini Booster Box', short: 'Mini Box' },
+  { value: 'collection_box', label: 'Box Colecionável', short: 'Box' },
+  { value: 'blister', label: 'Blister', short: 'Blister' },
+  { value: 'booster', label: 'Booster avulso', short: 'Booster' },
+]
+export const sealedLabel = (c: SealedCategory | null | undefined) => SEALED_CATEGORIES.find((x) => x.value === c)?.label ?? 'Produto selado'
+export const AVAILABILITY: Record<Availability, string> = { available: 'Disponível', last: 'Última unidade', unavailable: 'Indisponível' }
+/** Catalog image of an item: own upload first, then the TCGdex picture. */
+export const catalogImage = (c: { front_path?: string | null; api_image?: string | null } | null | undefined) => c?.front_path ?? c?.api_image ?? null
 export const languageMeta = (l: CardLanguage) => LANGUAGES.find((x) => x.value === l) ?? LANGUAGES[0]
 
-export const LOT_STATUS: Record<LotStatus, string> = {
-  open: 'Aberto',
-  sold: 'Arrematado',
-  closed: 'Encerrado',
-  unsold: 'Sem lances',
-  cancelled: 'Cancelado',
+export const UNIT_STATUS: Record<UnitStatus, string> = {
+  available: 'Disponível',
+  reserved: 'Reservada',
+  sold: 'Vendida',
+  traded: 'Entregue em troca',
+  written_off: 'Baixada',
 }
-export const ORDER_STATUS: Record<OrderStatus, string> = {
-  awaiting_payment: 'Aguardando pagamento',
-  proof_submitted: 'Comprovante em análise',
-  paid: 'Pago',
-  defaulted: 'Inadimplente',
-  cancelled: 'Cancelado',
+export const UNIT_STATUS_TONE: Record<UnitStatus, 'success' | 'warning' | 'neutral' | 'accent' | 'danger'> = {
+  available: 'success',
+  reserved: 'warning',
+  sold: 'accent',
+  traded: 'neutral',
+  written_off: 'danger',
 }
-export const TRANSFER_STATUS: Record<TransferStatus, string> = {
-  offered: 'Aguardando resposta',
-  accepted: 'Aceita',
-  declined: 'Recusada',
-  expired: 'Expirada',
-  cancelled: 'Cancelada',
+/** Expense categories (V7). Card purchases are not expenses: they come from acquisitions. */
+export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string; hint: string }[] = [
+  { value: 'envio', label: 'Envios', hint: 'Correios, transportadoras e fretes pagos' },
+  { value: 'produtos', label: 'Compra de produtos', hint: 'Embalagens, caixas, plásticos protetores e suprimentos' },
+  { value: 'outros', label: 'Outros', hint: 'Gastos que não entram nas outras categorias' },
+]
+/** Names used before V7, mapped for old history entries. */
+const LEGACY_EXPENSE: Record<string, string> = { frete: 'Envios', embalagem: 'Compra de produtos', material: 'Compra de produtos', taxa_venda: 'Outros', operacional: 'Outros', outra: 'Outros' }
+export const CARD_PURCHASES_LABEL = 'Compra de estoque'
+export const expenseLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.value === c)?.label ?? (c === 'cartas' ? CARD_PURCHASES_LABEL : LEGACY_EXPENSE[c] ?? c)
+export const ACQ_LABEL: Record<string, string> = { purchase: 'Compra', manual: 'Estoque existente', import: 'Importação', trade: 'Troca' }
+/** Human references: C-0007 (purchase), E-0003 (entry/import), T-0002, V-0012, D-0004, #0031 (unit) */
+export const refOf = (kind: 'purchase' | 'manual' | 'import' | 'trade' | 'sale' | 'expense' | 'unit', n: number | null | undefined) => {
+  if (n === null || n === undefined) return '—'
+  const p = String(n).padStart(4, '0')
+  return kind === 'unit' ? '#' + p : ({ purchase: 'C-', manual: 'E-', import: 'E-', trade: 'T-', sale: 'V-', expense: 'D-' } as const)[kind] + p
 }
-export const STORED_STATUS: Record<StoredStatus, string> = {
-  stored: 'Armazenada',
-  requested: 'Envio solicitado',
-  shipped: 'Enviada',
-  delivered: 'Entregue',
-}
-export const SHIPMENT_STATUS: Record<ShipmentStatus, string> = {
-  requested: 'Solicitado',
-  preparing: 'Em separação',
-  shipped: 'Enviado',
-  delivered: 'Entregue',
-  ready_for_pickup: 'Pronto para retirada',
-  picked_up: 'Retirado',
-  cancelled: 'Cancelado',
-}
+/** yyyy-mm-dd (date column) -> dd/mm/aaaa without timezone shifts */
+export const day = (d?: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—')
+export const dayShort = (d?: string | null) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—')
+export const pct = (v: number) => (Number.isFinite(v) ? new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 }).format(v) : '—')
+export const int = (v: number) => new Intl.NumberFormat('pt-BR').format(v)
 
 export const onlyDigits = (s: string) => s.replace(/\D/g, '')
 export function formatPhone(s: string) {

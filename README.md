@@ -1,8 +1,13 @@
-# Gimmy Cards — plataforma de leilões
+# Gimmy Cards — marketplace e gestão
 
-Leilões de cartas colecionáveis da comunidade Gimmy Cards: lances com ordem de registro no servidor, arremate imediato, encerramento automático, pedidos, comprovantes, inadimplência, cartas armazenadas, entregas e painel administrativo.
+Duas experiências no mesmo app:
 
-**Stack:** React 19 · TypeScript (strict) · Vite 6 · Tailwind CSS 4 · Motion · Supabase (PostgreSQL, Auth, Storage, Realtime, pg_cron) · Vitest · Playwright + axe.
+- **Marketplace público** (`/`): vitrine de cartas e produtos selados com preços anunciados, sorteios e um carrinho que monta a mensagem para o WhatsApp. Sem login, sem checkout e sem pagamento no site.
+- **Área da equipe** (`/painel`): sistema privado para estoque, entrada rápida em feiras, compras, trocas mistas, vendas, despesas, anúncios e lucro. Só administradores autenticados (Hebert, Ana Diebs e Fabricio, com as mesmas permissões); não há cadastro aberto.
+
+**Stack:** React 19 · TypeScript (strict) · Vite 6 · Tailwind CSS 4 · Motion · Supabase (PostgreSQL, Auth, Storage, Realtime) · Vitest · Playwright + axe.
+
+> A V5 (plataforma de leilões) está preservada na tag git local `v5-backup`. A V6/V7 está na branch local `v6-gestao` (cópia de segurança em `../gimmy-cards-v7-backup`). A V8 foi feita na branch local `v8-marketplace`.
 
 ---
 
@@ -13,31 +18,86 @@ npm install
 npm run dev
 ```
 
-Abra **http://localhost:5173**.
+Abra **http://localhost:5173** (marketplace) ou **http://localhost:5173/painel** (área da equipe).
 
-Sem variáveis do Supabase, o site abre em **modo demonstração**: as migrations SQL reais rodam dentro do navegador (PGlite) com dados de exemplo identificados como DEMO. Um botão **DEMO** no canto da tela permite entrar como admin ou participante, simular o encerramento do leilão ao vivo, vencer prazos de pagamento e restaurar os dados. Nada sai do navegador. O modo demo **nunca** é usado quando o Supabase está configurado.
+Sem variáveis do Supabase, o sistema abre em **modo demonstração**: as migrations SQL reais rodam dentro do navegador (PGlite, num Web Worker) com dados **fictícios**. Na tela de login há perfis de demonstração para **Hebert**, **Ana Diebs** e **Fabricio** (administradores com as mesmas permissões) e uma conta sem acesso. Os perfis de demonstração não têm senha: não há credencial fixa no código. O botão **DEMO** (canto da tela) troca de conta e restaura os dados de exemplo. Nada sai do navegador e o modo demo nunca é usado quando o Supabase está configurado. No modo demo, o marketplace mostra um aviso de que os dados existem só naquele navegador (não são compartilhados entre aparelhos); o botão do WhatsApp abre o número real da Gimmy Cards.
 
-> Windows: se o Smart App Control bloquear binários nativos do Rollup, o `package.json` já força o `@rollup/wasm-node` (sem binário nativo).
+> Windows: se o Smart App Control bloquear binários nativos do Rollup, o `package.json` já força o `@rollup/wasm-node`.
 
-## 2. Configurar o Supabase (produção)
+## 2. Módulos
 
-1. Crie um projeto em https://supabase.com (região São Paulo recomendada).
-2. **Database → Extensions**: habilite `pg_cron` (e `pgcrypto`, normalmente já ativo).
-3. Aplique as migrations **em ordem** (SQL Editor ou `supabase db push` com a CLI):
+### Marketplace (público)
 
-   | Arquivo | Conteúdo |
-   |---|---|
-   | `supabase/migrations/20261110000100_core_schema.sql` | Tabelas, enums, índices, restrições |
-   | `supabase/migrations/20261110000200_functions.sql` | Regras críticas: `place_bid`, `buy_now`, `close_due_lots`, pedidos, pagamentos, inadimplência, entregas, papéis, auditoria |
-   | `supabase/migrations/20261110000300_rls.sql` | Row Level Security e permissões de execução |
-   | `supabase/migrations/20261110000350_api.sql` | API de leitura/escrita usada pelo frontend (RPC) |
-   | `supabase/migrations/20261110000400_storage_realtime_cron.sql` | Buckets (`card-images` público, `payment-proofs` privado), Realtime e agendamentos `pg_cron` |
-   | `supabase/migrations/20261111000100_pokemon_favorites.sql` | Catálogo de Pokémon (#1–#251 + populares), Pokémon por carta, favoritos e avisos especiais na publicação |
-   | `supabase/migrations/20261111000200_payment_deadline_18h.sql` | Prazo oficial de pagamento: segunda-feira seguinte, 18h (Brasília) |
+| Página | O que faz |
+|---|---|
+| `/` | Busca em destaque, cartas em destaque, disponíveis agora, produtos selados, sorteios e como comprar. |
+| `/catalogo`, `/selados` | Catálogo com busca e filtros (cartas: Pokémon, coleção, idioma, condição, preço; selados: categoria, idioma, preço). Filtros em painel lateral no desktop e em folha inferior no celular. |
+| `/produto/:id` | Galeria (imagem oficial, frente real e verso real da unidade escolhida no anúncio, com ampliação), identificação, condição, idioma, preço anunciado, disponibilidade (Disponível, Última unidade, Indisponível) e quantidade. Sem foto: placeholder "Sem imagem" com o mascote. |
+| `/carrinho` | Carrinho local (fica só no navegador). Confere preço e disponibilidade ao abrir e de novo antes de abrir o WhatsApp `wa.me/5541991321991` com a mensagem pronta. Não reserva, não vende e não cobra. |
+| `/sorteios` | Os cinco marcos oficiais com as artes fornecidas; 100 e 250 membros marcados como concluídos. Sem contagem de membros, datas ou ganhadores. |
+| Botão flutuante | WhatsApp e Instagram oficiais; fecha com Esc ou clique fora. |
 
-4. **Authentication → Providers → Email**: mantenha *Confirm email* ligado.
-   **Authentication → URL Configuration**: *Site URL* = seu domínio; adicione `https://SEU-DOMINIO/nova-senha` e `https://SEU-DOMINIO/entrar` em *Redirect URLs* (e `http://localhost:5173/*` para testes).
-5. Copie `.env.example` para `.env.local` e preencha:
+### Área da equipe
+
+| Menu | O que faz |
+|---|---|
+| Entrada rápida | Código da carta → resultados da TCGdex (português, inglês, japonês) → escolher a versão certa → condição → **como foi adquirida** (Compra, Troca, Troca + dinheiro) → custo ou itens entregues → quantidade. Nunca escolhe sozinho; cadastro manual para promoções ou cartas sem correspondência. A troca usa a mesma função da tela de trocas (`inv_register_trade`). |
+| Anúncios | Todos os anúncios: publicados, sem estoque e ocultos. Publicar/retirar sem mexer no estoque. |
+| Visão geral | Lucro realizado (com a conta aberta), receita, desembolsos, investimento em estoque (saldo atual), indicadores secundários com comparação ao período anterior e explicações por tooltip. Gráficos: evolução financeira (receita, desembolsos, lucro), gastos por categoria, lucro mensal e movimentação do estoque. Vendas recentes, cartas com maior lucro, últimas despesas, movimentações, alertas e atividade de cada administrador. Filtros: hoje, 7 dias, 30 dias, este mês, este ano, personalizado. |
+| Estoque | Cartas e produtos selados (abas Tudo, Cartas, Selados). Busca, filtros (Pokémon, coleção, condição, idioma, situação, categoria, aquisição, anunciado, faixa de custo, data), ordenação e paginação. Detalhe com imagem de catálogo, unidades com fotos físicas (frente e verso), custo interno, anúncio no marketplace e histórico. |
+| Produto selado | ETB, Booster Box, Mini Booster Box, Box Colecionável, Blister e Booster avulso (lista provisória, a validar com a equipe). Compra ou estoque existente, custo por unidade. |
+| Vendas | Registro com seleção das unidades exatas, preço, despesas da venda e lucro ao vivo; cancelamento com estorno. |
+| Aquisições e trocas | Compras (uma ou várias cartas), trocas mistas (cartas, selados e dinheiro em qualquer combinação, com quantidade, valor negociado e direção do dinheiro escolhida pelo usuário), entradas de estoque existente. |
+| Despesas | Categorias **Envios**, **Compra de produtos** e **Outros**, com vínculo opcional a uma compra ou troca e cancelamento com estorno. **Compra de cartas** aparece no resumo, mas é registrada em Aquisições (sem despesa duplicada). |
+| Relatórios | Estoque, vendas, aquisições, despesas, resultado mensal, movimentações e fluxo de caixa. Exportação CSV pronta para o Excel (BOM UTF-8, `;`, vírgula decimal, dd/mm/aaaa). |
+| Histórico | Auditoria de tudo: quem, quando, o quê, com antes/depois das edições. |
+| Configurações | Equipe (liberar/remover acesso), minha conta, tema, restaurar demo e as regras de cálculo. |
+
+## 3. Regras financeiras (modelo simplificado)
+
+- **Cada unidade tem custo próprio.** Cadastro em lote com custo comum (por unidade ou total dividido) ou custos/condições individuais.
+- **Lucro da venda** = valor da venda − custo exato das unidades vendidas − despesas ligadas à venda. Ex.: comprou por R$ 80, vendeu por R$ 130, pagou R$ 10 de taxa → R$ 40.
+- **Venda parcial**: vende só as unidades escolhidas; se os custos ou condições forem diferentes, o sistema exige a escolha das unidades (nunca escolhe sozinho).
+- **Desembolsos** = compra de cartas + despesas (envios, produtos, outros) + dinheiro pago em trocas. É o dinheiro que saiu no período.
+- **Compra de estoque** é desembolso, **não** despesa: o custo fica como investimento em estoque e só entra no resultado quando a carta é vendida (CMV).
+- **Lucro do período** = receita − despesas das vendas − CMV − outras despesas − baixas + ganho em trocas.
+- **Trocas**: custo contábil das cartas entregues + dinheiro pago − dinheiro recebido = base de custo das cartas recebidas (nunca negativa), dividida proporcionalmente ao valor atribuído a cada carta (partes iguais se nenhum valor). Valor estimado nunca vira lucro; só o dinheiro recebido acima do custo é ganho realizado.
+- **Baixas** (perda/dano) levam o custo da unidade ao resultado, sem caixa.
+- **Preço anunciado** (marketplace) é separado do custo e do preço de venda. Não entra no lucro: a venda registra o valor efetivamente negociado.
+- **Troca mista**: o valor negociado do que sai fica só como registro; o custo do que entra segue a regra acima, por unidade recebida.
+- **Nada confirmado é apagado**: vendas, compras e despesas são canceladas com estorno na mesma data da operação original; edições guardam antes/depois.
+
+## 4. Banco de dados
+
+Migrations novas (as antigas de leilões continuam no histórico e não foram alteradas nem removidas):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `supabase/migrations/20261122000100_inventory_finance.sql` | Tabelas `inv_cards`, `inv_units`, `inv_acquisitions`, `inv_trades`, `inv_trade_given`, `inv_sales`, `inv_sale_items`, `fin_expenses`, `fin_movements` (caixa), `inv_movements` (estoque); RLS; funções atômicas (`inv_register_acquisition`, `inv_register_sale`, `inv_register_trade`, `fin_record_expense`, cancelamentos, correções), leituras, dashboard, relatórios, importação e equipe. |
+| `supabase/migrations/20261123000100_v7_refinements.sql` | V7: categorias simplificadas (dados antigos remapeados, valor original em `legacy_category`), dados do novo dashboard e fechamento da API e das tabelas dos leilões para `anon`/`authenticated` (nada é apagado). |
+| `supabase/migrations/20261123000200_v7_storage_lockdown.sql` | Torna privado o bucket antigo de fotos dos leilões e remove o upload de comprovantes. Só no Supabase. |
+| `supabase/migrations/20261125000100_v8_catalog_marketplace.sql` | V8: produtos selados e metadados da TCGdex em `inv_cards` (IDs preservados), condição opcional para selados, trocas com quantidade e valor negociado, anúncios (`mkt_listings`) e a API pública (`mkt_catalog`, `mkt_item`, `mkt_check`, `mkt_facets`), que devolve só campos públicos. Nada é apagado. |
+| `supabase/migrations/20261126000100_v9_listing_photos_settings.sql` | V9: fotos físicas de UMA unidade escolhida no anúncio (cópias públicas, mostradas só enquanto aquela unidade está disponível), contatos da loja editáveis (`mkt_settings`, `mkt_contact`, `mkt_update_contact`) e imagens estáticas `/produtos/*.webp` aceitas como imagem de catálogo. |
+| `supabase/migrations/20261125000200_v8_catalog_storage.sql` | Bucket **público** `catalog-public` para imagens de catálogo e para as cópias das fotos da unidade escolhida no anúncio (as originais continuam no bucket privado). Só no Supabase. |
+| `supabase/migrations/20261122000200_inventory_storage.sql` | Bucket **privado** `inventory-images` (fotos lidas por URL assinada, só equipe) e Realtime das tabelas de estoque. Só no Supabase. |
+
+Garantias no servidor: todas as escritas passam por funções `SECURITY DEFINER` que exigem administrador (`require_team()`), travam as unidades (`FOR UPDATE`, em ordem estável), recusam unidade indisponível (`UNIT_UNAVAILABLE`), impedem a mesma unidade em duas vendas ativas (índice único parcial) e aceitam `client_key` para não duplicar operações em cliques repetidos. Tabelas novas: leitura só para administradores via RLS, sem `insert/update/delete` direto para `anon`/`authenticated`.
+
+## 5. Supabase (produção)
+
+1. Crie o projeto (região São Paulo recomendada) e aplique **todas** as migrations em ordem (`supabase db push` ou SQL Editor).
+2. **Authentication → Providers → Email**: desative *Allow new users to sign up* (não há cadastro público).
+3. Crie as contas pelo painel: **Authentication → Users → Invite user** (Hebert e os demais).
+4. Libere o primeiro administrador no **SQL Editor**:
+
+   ```sql
+   update public.profiles set role = 'admin'
+   where id = (select id from auth.users where email = 'EMAIL-DO-HEBERT@exemplo.com');
+   ```
+
+   Os demais podem ser liberados pelo próprio sistema em **Configurações → Equipe** (todos os administradores têm as mesmas permissões).
+5. *URL Configuration*: *Site URL* = seu domínio; adicione `https://SEU-DOMINIO/nova-senha` e `https://SEU-DOMINIO/entrar` em *Redirect URLs*.
+6. Copie `.env.example` para `.env.local`:
 
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
@@ -46,92 +106,50 @@ Sem variáveis do Supabase, o site abre em **modo demonstração**: as migration
 
    A chave `service_role` **nunca** vai no frontend.
 
-### Variáveis de ambiente
-
-| Variável | Onde achar | Obrigatória |
-|---|---|---|
-| `VITE_SUPABASE_URL` | Project Settings → API → Project URL | sim (produção) |
-| `VITE_SUPABASE_ANON_KEY` | Project Settings → API → anon public | sim (produção) |
-
-### Criar o primeiro administrador
-
-1. Cadastre-se normalmente pelo site (`/cadastro`) e confirme o e-mail.
-2. No **SQL Editor** do Supabase (roda como dono do banco), execute:
-
-   ```sql
-   update public.profiles set role = 'super_admin'
-   where id = (select id from auth.users where email = 'SEU-EMAIL@exemplo.com');
-   ```
-
-3. Saia e entre de novo. O link **Painel administrativo** aparece no menu da conta.
-4. Outros administradores são promovidos pelo próprio painel (**Participantes**), apenas pelo administrador principal. O sistema impede remover o último administrador principal.
-
-O papel nunca vem do cadastro: o gatilho `handle_new_user` sempre cria `participant`, e o gatilho `profiles_guard` bloqueia qualquer troca de papel feita por quem não é administrador principal.
-
-## 3. Como as regras são garantidas no servidor
-
-- **Lance** (`place_bid`): trava a linha do lote (`FOR UPDATE`), valida horário pelo relógio do servidor, mínimo, incremento, teto do arremate, limite de 20 lances/minuto e idempotência (`client_key`). A ordem é o `id` monotônico do lance (identity), serializado pela trava — não depende do relógio do celular.
-- **Lances iguais** são permitidos; classificação = maior valor, depois registro mais antigo. Cada participante vale pelo seu maior lance; um mesmo valor não pode ser registrado duas vezes pela mesma pessoa (`unique (lot_id, user_id, amount)`).
-- **Ofertas abaixo do maior lance** são aceitas (≥ lance inicial e acima do próprio lance anterior) e entram como classificação secundária.
-- **Arremate imediato** (`buy_now`): atômico; fecha o lote, registra vencedor e classificação; qualquer chamada seguinte recebe `LOT_CLOSED`. Lances comuns não podem atingir o valor de arremate (`USE_BUYOUT`), então nunca há dois vencedores nem ultrapassagem do teto.
-- **Encerramento**: `close_due_lots()` roda a cada minuto via `pg_cron`, mesmo sem ninguém no site; lances após `ends_at` são recusados de qualquer forma. Ao fechar, a classificação é congelada em `lot_rankings`; quando o leilão inteiro fecha, é criado um pedido por participante com prazo na segunda seguinte, 18h (Brasília).
-- **Pagamento**: enviar comprovante muda o status para "em análise"; só um admin confirma. Comprovantes ficam no bucket privado, acessados por link assinado de 5 minutos.
-- **Inadimplência**: só após o prazo e com motivo; a oferta vai ao próximo da classificação pelo valor do próprio lance, com 24 h para aceitar; índice único impede duas ofertas ativas no mesmo lote; tudo vai para `audit_log`.
-- **Armazenamento/entregas**: itens pagos viram `stored_items` (1 por item de pedido, `unique`), solicitações de envio só aceitam itens do próprio dono.
-
-## 4. Novidades da V3
-
-- Prazo de pagamento: **segunda-feira seguinte ao encerramento, 18h** (Brasília). Pedidos criados antes da migration mantêm o prazo já informado; ajuste manual por `admin_set_order_due`, se necessário.
-- Página `/sorteios` e seção na Home com as cinco artes oficiais por marco de membros (100, 250, 500, 750, 1.000). Não há contagem de membros, datas ou vencedores no sistema.
-- Regras em formato de guia (`/regras`), separando regras dos leilões e regras do grupo do WhatsApp.
-- Pokémon favoritos: `/conta/favoritos` e campo “Pokémon da carta” no cadastro administrativo.
-- Links oficiais: grupo do WhatsApp, Instagram @gimmycards e assinatura Or7 (https://lorenzo-or7.github.io/).
-
-### Novidades da V4
-
-- Redesign com sistema de grid/tipografia (`.shell`, `.section-y`, `.t-display`…), navbar segmentada estável no scroll e indicador “Ao vivo” vermelho (`LiveBadge`, token `--live`).
-- Mascote oficial em `public/mascot/` (WebP 900px + `-sm` 360px), usado via `<Mascot pose=… />`; atmosfera do hero em `public/brand/atmosfera.webp`.
-- Recorte de fotos no admin (`CropEditor`, react-easy-crop): frente e verso independentes, zoom, giro de 90°, endireitar ±45°, proporção 5:7 sugerida, restaurar original. Resultado salvo em WebP.
-- Desempenho: o banco do modo demo roda num **Web Worker** (`src/lib/demo/pglite.worker.ts`); migrations e seed acontecem dentro do worker, sem travar a interface. Contadores só re-renderizam ao cruzar horários relevantes (`useNowAt`).
-- Medição: `npm run build`, `npx vite preview --port 5190` e `node tests/perf/measure.mjs <rótulo>` (resultados em `tests/perf/before.json` e `after.json`).
-- Observação de desenvolvimento: se uma classe Tailwind nova não aparecer no `npm run dev`, reinicie o servidor; o build de produção não tem esse problema.
-
-### Novidades da V5
-
-- Navbar em cápsula única de vidro (`.nav-glass`), logo no centro geométrico (`grid minmax(0,1fr) auto minmax(0,1fr)`), indicador ativo único (linha ciano que desliza entre links) e controles com a mesma linguagem (`HEADER_ICON_BTN`).
-- Biblioteca de mascotes com 10 poses em `<Mascot pose=… />`: `auctioneer`, `collector`, `happy`, `sleeping`, `flying`, `jumping`, `waving`, `sad`, `celebrating`, `confused` (nomes antigos em português continuam válidos). Originais em `assets/mascot-originals/`.
-- Uso contextual: `celebrating` só após confirmação do servidor; `sad` em erros recuperáveis; `confused` em buscas sem resultado e itens não encontrados; `waving` no cadastro concluído.
-- Modo demo: a sessão sobrevive a recarregamentos (rotina de varredura agora usa a mesma fila de consultas e a aba libera o banco no `pagehide`).
-
-## 5. Testes
+## 6. Testes
 
 ```bash
-npm test            # Vitest: domínio, formatação, validações, componentes + banco (PGlite)
-npm run test:db     # só os testes de banco
+npm test            # Vitest: domínio, CSV, períodos, componentes + banco (PGlite)
+npm run test:db     # só os testes de banco (migrations reais)
 npx playwright install chromium   # uma vez
-npm run test:e2e    # Playwright (modo demo) + axe nos dois temas
+npm run test:e2e    # Playwright no modo demo + axe nos dois temas
+TCGDEX_LIVE=1 npx vitest run src/lib/tcgdex.live.test.ts   # chamadas reais à API TCGdex (opcional)
 npm run lint
 npm run typecheck
 npm run build
 ```
 
-Os testes de banco executam **as migrations reais** dentro do PGlite (PostgreSQL em WASM), com stubs mínimos do `auth` do Supabase. A migration de Storage/Realtime/cron não roda ali (depende da plataforma Supabase).
-
-## 6. Estrutura
+## 7. Estrutura
 
 ```
-supabase/migrations/     schema, regras, RLS, API e storage/cron
-src/lib/                 api (RPC tipada), backend (Supabase | demo), domínio, formatação, erros, imagens
-src/lib/demo/            modo demonstração (PGlite + seed via funções reais)
-src/components/          ui (design system), cards (flip, holográfico, galeria), auction, layout
-src/pages/public|auth|account|admin
-tests/db                 testes SQL (PGlite)   tests/e2e  Playwright + axe
+supabase/migrations/     histórico V1–V5 + V6 (estoque e finanças)
+src/app/                 providers, AppLayout (sidebar recolhível + navegação mobile)
+src/lib/                 api (RPC tipada), backend (Supabase | demo), inventory (períodos, CSV, cálculos), labels
+src/lib/demo/            modo demonstração (PGlite + dados fictícios via funções reais)
+src/components/          ui, cards (fotos, recorte), charts, forms (cadastro/unidades/despesas), layout
+src/pages/               Dashboard, stock, sales, acquisitions, Expenses, Reports, History, Settings, auth
+tests/db  tests/e2e      testes SQL (PGlite) e Playwright
 ```
 
-## 7. Pendências externas
+## 8. Segurança e privacidade
 
-- Projeto Supabase (URL + anon key) e aplicação das migrations.
-- Domínio e URLs de redirecionamento do Auth.
-- SMTP próprio no Supabase (o SMTP padrão tem limite baixo de e-mails por hora).
-- Login com Google: opcional; habilitar o provider no Supabase e adicionar o botão (não implementado nesta versão).
-- Revisão jurídica dos textos de Regras e Privacidade (marcados como texto inicial).
+Veja [docs/SEGURANCA-E-PRIVACIDADE.md](docs/SEGURANCA-E-PRIVACIDADE.md): revisão técnica, riscos que dependem da infraestrutura e itens que exigem análise jurídica. A política de privacidade fica em `/privacidade`, acessível antes do login, com os campos pendentes marcados.
+
+## 9. TCGdex
+
+- API pública e gratuita, sem chave (https://tcgdex.dev). Os dados do projeto são MIT. As imagens das cartas pertencem à The Pokémon Company/Nintendo; a TCGdex não publica termos sobre uso comercial das imagens. Antes de publicar o marketplace, a Gimmy Cards deve validar esse uso (ou enviar fotos próprias como imagem de catálogo).
+- `pt-br` na TCGdex tem só cartas do TCG Pocket; as cartas físicas em português estão em `pt`. Sets do Pocket são filtrados.
+- O número sozinho repete em várias coleções: o sistema mostra a lista e pede a escolha. Com o total da coleção (`025/165`) a busca fica precisa.
+- Cada carta cadastrada guarda um snapshot (id, idioma, coleção, número, imagem, data), então registros antigos não dependem da API.
+
+## 10. Pendências de produção
+
+- Projeto Supabase (URL + anon key), aplicação das migrations e criação das contas.
+- Desativar o cadastro público no Supabase Auth e configurar SMTP próprio (convites e recuperação de senha).
+- Cancelamento de trocas (hoje: correção por baixa/ajuste; compras, vendas e despesas já têm cancelamento com estorno).
+- Validar com a Gimmy Cards o uso público das imagens da TCGdex no marketplace e a lista provisória de categorias de selados.
+- Hospedagem com rewrite de SPA (todas as rotas para `index.html`) e cabeçalhos de segurança; o marketplace e o painel ficam no mesmo domínio.
+- Estoque e anúncios só são compartilhados entre aparelhos com o Supabase configurado; o modo demo é local.
+- Produtos selados abertos ou fracionados não são tratados nesta versão; "Modo Feira" para tablets de visitantes não foi implementado (o marketplace já funciona em tablets).
+- Imagens reais de produtos selados: as cinco enviadas pela Gimmy Cards estão em `public/produtos/` (WebP 900 px e 420 px). A Box Coleção Especial Pikachu ainda não tem foto e mostra o placeholder.
+- Fotos físicas das unidades: o modo demo não tem fotos reais; elas são enviadas pela equipe no detalhe de cada unidade e escolhidas no anúncio.

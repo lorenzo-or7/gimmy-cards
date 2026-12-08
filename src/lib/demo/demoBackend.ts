@@ -1,19 +1,20 @@
 /**
  * DEMO backend — development/evaluation only.
  * Runs the project's real SQL migrations inside the browser with PGlite,
- * so every rule (bids, ties, buyout, closing, orders, defaults) is the
- * production code. Data lives in this browser's IndexedDB and is never
- * sent anywhere. Enabled automatically when Supabase is not configured.
+ * so every rule (stock, sales, trades, cash, audit) is the production code.
+ * Data lives in this browser's IndexedDB and is never sent anywhere.
+ * Enabled automatically when Supabase is not configured.
  */
 import { PGliteWorker } from '@electric-sql/pglite/worker'
 import { reportBoot, type Backend, type DemoAccount, type Session, type Topic } from '../backend'
 import { BOOT_CHANNEL, sha256 } from './schema'
 
-const DB_NAME = 'gimmy-cards-demo-v5'
+// bumped whenever the schema or the sample data change
+const DB_NAME = 'gimmy-cards-demo-v9'
 const SESSION_KEY = 'gimmy-demo-session'
 
-
-const READ_PREFIXES = ['get_', 'list_', 'my_', 'search_', 'card_pokemon_list', 'admin_list', 'admin_get', 'admin_overview', 'admin_lot_ranking', 'admin_audit', 'lot_bid_board']
+const READ_PREFIXES = ['get_', 'inv_list', 'inv_get', 'inv_unit_picker', 'inv_facets', 'inv_trade_preview', 'fin_list', 'fin_dashboard', 'audit_list', 'report_rows', 'team_list',
+  'inv_find_api_cards', 'mkt_admin_listings', 'mkt_catalog', 'mkt_item', 'mkt_check', 'mkt_facets', 'mkt_contact']
 
 async function acquireTabLock(): Promise<boolean> {
   if (!('locks' in navigator)) return true
@@ -93,31 +94,14 @@ export async function createDemoBackend(): Promise<Backend> {
     }
   }
 
-  // queue: PGlite runs one statement at a time; keep the session GUC consistent
+  // queue: PGlite runs one statement at a time; keep the session GUC consistent.
+  // Anything that changes the session (setUser) must run inside serial().
   let chain: Promise<unknown> = Promise.resolve()
   const serial = <T,>(fn: () => Promise<T>): Promise<T> => {
     const next = chain.then(fn, fn)
     chain = next.catch(() => {})
     return next
   }
-
-  // pg_cron stand-in: the server-side sweepers, every 20 s. They run as the
-  // anonymous system, so they go through the same queue: no RPC or session
-  // read may ever observe the temporarily cleared user.
-  const tick = () =>
-    serial(async () => {
-      const keep = uid
-      try {
-        await setUser(null)
-        const r = await db.query<{ r: { lots_closed: number } }>(`select public.close_due_lots() as r`)
-        await db.query(`select public.expire_transfers(), public.notify_ending_soon(), public.flag_overdue_orders()`)
-        if (r.rows[0]?.r.lots_closed) bus.dispatchEvent(new Event('change'))
-      } finally {
-        await setUser(keep)
-      }
-    })
-  setInterval(() => void tick(), 20_000)
-  void tick()
 
   const backend: Backend = {
     mode: 'demo',
@@ -131,15 +115,14 @@ export async function createDemoBackend(): Promise<Backend> {
           return v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v
         })
         const call = keys.map((k, i) => `${k} => $${i + 1}`).join(', ')
-        const isSet = fn === 'lot_bid_board'
-        const sql = isSet ? `select * from public.${fn}(${call})` : `select public.${fn}(${call}) as r`
         // small artificial latency so loading states are visible and realistic
-        await new Promise((r) => setTimeout(r, 60 + Math.random() * 90))
-        const res = await db.query<Record<string, unknown>>(sql, values)
+        await new Promise((r) => setTimeout(r, 40 + Math.random() * 60))
+        // every call is its own transaction, like a PostgREST request
+        const res = await db.query<{ r: unknown }>(`select public.${fn}(${call}) as r`, values)
         if (!READ_PREFIXES.some((p) => fn.startsWith(p))) {
           setTimeout(() => bus.dispatchEvent(new Event('change')), 0)
         }
-        return (isSet ? res.rows : res.rows[0]?.r) as T
+        return res.rows[0]?.r as T
       })
     },
 
@@ -161,19 +144,6 @@ export async function createDemoBackend(): Promise<Backend> {
           await setUser(u.id)
           persistSession(u.id)
           await emitAuth()
-        }),
-      signUp: ({ email, password, full_name, whatsapp }) =>
-        serial(async () => {
-          if (password.length < 8) throw new Error('Password should be at least 8 characters')
-          const exists = await db.query(`select 1 from auth.users where lower(email) = lower($1)`, [email.trim()])
-          if (exists.rows.length) throw new Error('User already registered')
-          const r = await db.query<{ id: string }>(
-            `insert into auth.users (email, raw_user_meta_data, demo_password_hash) values ($1, $2, $3) returning id`,
-            [email.trim().toLowerCase(), JSON.stringify({ full_name, whatsapp }), await sha256(password)])
-          await setUser(r.rows[0].id)
-          persistSession(r.rows[0].id)
-          await emitAuth()
-          return { needsConfirmation: false }
         }),
       signOut: () =>
         serial(async () => {
@@ -209,21 +179,15 @@ export async function createDemoBackend(): Promise<Backend> {
       async uploadCardImage(blob) {
         return blobToDataUrl(blob)
       },
-      uploadProof: (userId, orderId, file, ext) =>
-        serial(async () => {
-          const path = `${userId}/${orderId}/${crypto.randomUUID()}.${ext}`
-          await db.query(`insert into public.demo_files (path, data) values ($1, $2)`, [path, await blobToDataUrl(file)])
-          return path
-        }),
+      async uploadCatalogImage(blob) {
+        return blobToDataUrl(blob)
+      },
       imageUrl(path) {
         return path ?? null
       },
-      proofUrl: (path) =>
-        serial(async () => {
-          const r = await db.query<{ data: string }>(`select data from public.demo_files where path = $1`, [path])
-          if (!r.rows[0]) throw new Error('NOT_FOUND')
-          return r.rows[0].data
-        }),
+      async resolveImage(path) {
+        return path
+      },
     },
 
     subscribe(_topic: Topic, _id, cb) {
@@ -239,31 +203,6 @@ export async function createDemoBackend(): Promise<Backend> {
           if (exclusive) indexedDB.deleteDatabase(`/pglite/${DB_NAME}`)
           persistSession(null)
           location.reload()
-        }),
-      endLiveAuctions: () =>
-        serial(async () => {
-          const keep = uid
-          await setUser(null)
-          await db.query(`select set_config('gimmy.internal', 'on', false)`)
-          const end = new Date(Date.now() - 1000).toISOString()
-          const r = await db.query<{ id: string }>(
-            `select id from public.auctions where status = 'published' and starts_at <= now() and ends_at > now()`)
-          for (const a of r.rows) {
-            await db.query(`update public.lots set ends_at = $2 where auction_id = $1 and status = 'open'`, [a.id, end])
-            await db.query(`update public.auctions set ends_at = $2 where id = $1`, [a.id, end])
-          }
-          await db.query(`select set_config('gimmy.internal', '', false)`)
-          await db.query(`select public.close_due_lots()`)
-          await setUser(keep)
-          bus.dispatchEvent(new Event('change'))
-          return r.rows.length
-        }),
-      makeOrdersOverdue: () =>
-        serial(async () => {
-          const r = await db.query(
-            `update public.orders set due_at = now() - interval '1 minute' where status in ('awaiting_payment','proof_submitted') and due_at > now() returning id`)
-          bus.dispatchEvent(new Event('change'))
-          return r.rows.length
         }),
     },
   }

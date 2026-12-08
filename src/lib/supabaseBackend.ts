@@ -1,8 +1,12 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
 import type { Backend, Session, Topic } from './backend'
 
-const CARD_BUCKET = 'card-images'
-const PROOF_BUCKET = 'payment-proofs'
+// private bucket (20261122000200_inventory_storage.sql): read through signed URLs
+const CARD_BUCKET = 'inventory-images'
+// public bucket for catalog images (20261125000200_v8_catalog_storage.sql); paths are stored as pub:<path>
+const CATALOG_BUCKET = 'catalog-public'
+const TCG_ASSETS = 'https://assets.tcgdex.net/'
+const SIGNED_TTL = 3600
 
 export function createSupabaseBackend(): Backend {
   const url = import.meta.env.VITE_SUPABASE_URL as string
@@ -15,7 +19,9 @@ export function createSupabaseBackend(): Backend {
   const toSession = (s: { user: { id: string; email?: string } } | null): Session | null =>
     s ? { userId: s.user.id, email: s.user.email ?? '' } : null
 
-  const publicUrl = (path: string) => sb.storage.from(CARD_BUCKET).getPublicUrl(path).data.publicUrl
+  const signed = new Map<string, { url: string; until: number }>()
+  const thumbOf = (path: string, variant: 'thumb' | 'full') =>
+    variant === 'thumb' && path.endsWith('.webp') && !path.endsWith('_thumb.webp') ? path.replace(/\.webp$/, '_thumb.webp') : path
 
   return {
     mode: 'supabase',
@@ -38,15 +44,6 @@ export function createSupabaseBackend(): Backend {
       async signIn(email, password) {
         const { error } = await sb.auth.signInWithPassword({ email, password })
         if (error) throw new Error(error.message)
-      },
-      async signUp({ email, password, full_name, whatsapp }) {
-        const { data, error } = await sb.auth.signUp({
-          email,
-          password,
-          options: { data: { full_name, whatsapp }, emailRedirectTo: `${location.origin}/entrar` },
-        })
-        if (error) throw new Error(error.message)
-        return { needsConfirmation: !data.session }
       },
       async signOut() {
         await sb.auth.signOut()
@@ -72,46 +69,39 @@ export function createSupabaseBackend(): Backend {
         if (error) throw new Error(error.message)
         return path
       },
-      async uploadProof(userId, orderId, file, ext) {
-        const path = `${userId}/${orderId}/${crypto.randomUUID()}.${ext}`
-        const { error } = await sb.storage.from(PROOF_BUCKET).upload(path, file, { contentType: file.type, upsert: false })
+      async uploadCatalogImage(blob, name, folder) {
+        const path = `${folder ?? crypto.randomUUID()}/${name}`
+        const { error } = await sb.storage.from(CATALOG_BUCKET).upload(path, blob, { contentType: blob.type || 'image/webp', cacheControl: '31536000', upsert: false })
         if (error) throw new Error(error.message)
-        return path
+        return `pub:${path}`
       },
       imageUrl(path, variant = 'full') {
         if (!path) return null
-        if (/^(data:|https?:|blob:)/.test(path)) return path
-        // uploads store "<id>/front.webp" (full) next to "<id>/front_thumb.webp"
-        const p = variant === 'thumb' && path.endsWith('.webp') && !path.endsWith('_thumb.webp') ? path.replace(/\.webp$/, '_thumb.webp') : path
-        return publicUrl(p)
+        if (path.startsWith('pub:')) return sb.storage.from(CATALOG_BUCKET).getPublicUrl(thumbOf(path.slice(4), variant)).data.publicUrl
+        if (path.startsWith(TCG_ASSETS) || /^\/produtos\/[a-z0-9-]+\.webp$/.test(path)) return path
+        return /^(data:image\/|blob:)/.test(path) ? path : null
       },
-      async proofUrl(path) {
-        if (/^(data:|https?:)/.test(path)) return path
-        const { data, error } = await sb.storage.from(PROOF_BUCKET).createSignedUrl(path, 300)
-        if (error) throw new Error(error.message)
+      async resolveImage(path, variant = 'full') {
+        if (/^(data:image\/|blob:)/.test(path) || path.startsWith(TCG_ASSETS) || path.startsWith('/produtos/')) return path
+        if (path.startsWith('pub:')) return this.imageUrl(path, variant)
+        if (/^[a-z]+:/i.test(path)) return null // never load photos from other origins
+        const p = thumbOf(path, variant)
+        const hit = signed.get(p)
+        if (hit && hit.until > Date.now()) return hit.url
+        const { data, error } = await sb.storage.from(CARD_BUCKET).createSignedUrl(p, SIGNED_TTL)
+        if (error || !data) return variant === 'thumb' && p !== path ? this.resolveImage(path, 'full') : null
+        signed.set(p, { url: data.signedUrl, until: Date.now() + (SIGNED_TTL - 120) * 1000 })
         return data.signedUrl
       },
     },
 
-    subscribe(topic: Topic, id, cb) {
-      const channels: RealtimeChannel[] = []
-      const name = `gc-${topic}-${id ?? 'all'}-${Math.random().toString(36).slice(2, 8)}`
-      if (topic === 'lot' && id) {
-        channels.push(
-          sb.channel(name).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'lots', filter: `id=eq.${id}` }, cb).subscribe(),
-        )
-      } else if (topic === 'lots' || topic === 'any') {
-        channels.push(sb.channel(name).on('postgres_changes', { event: '*', schema: 'public', table: 'lots' }, cb).subscribe())
-      }
-      if ((topic === 'notifications' || topic === 'any') && id) {
-        channels.push(
-          sb
-            .channel(name + '-n')
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${id}` }, cb)
-            .subscribe(),
-        )
-      }
-      return () => channels.forEach((c) => sb.removeChannel(c))
+    subscribe(_topic: Topic, _id, cb) {
+      // inventory tables are small; any change refreshes the open screen
+      const ch: RealtimeChannel = sb.channel(`gc-any-${Math.random().toString(36).slice(2, 8)}`)
+      for (const table of ['inv_units', 'inv_sales', 'fin_expenses', 'inv_trades', 'inv_acquisitions', 'mkt_listings'])
+        ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => cb())
+      ch.subscribe()
+      return () => void sb.removeChannel(ch)
     },
   }
 }

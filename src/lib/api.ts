@@ -1,9 +1,8 @@
 import { getBackend } from './backend'
 import { toAppError } from './errors'
 import type {
-  AdminBid, AdminStored, Auction, AuditEntry, BidResult, BoardBid, Card, CardCondition, CardLanguage, Lot, LotKind,
-  LotRanking, Notification, Order, Overview, Paged, Participant, Profile, Settings, Shipment, ShipmentMethod,
-  ShipmentStatus, StoredItem, TransferOffer, Role, Pokemon,
+  AcquisitionDetail, AcquisitionKind, AcquisitionListItem, AuditEntry, CardCondition, CardDetail, CardList, CardBase, Dashboard,
+  Expense, ExpenseCategory, Facets, Listing, Profile, PublicFacets, PublicItem, ReportKind, Sale, SealedCategory, TeamMember, TradePreview, Unit, UnitStatus,
 } from './types'
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
@@ -17,115 +16,165 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 
 /** Postgres numeric arrives as string from PostgREST; normalise recursively. */
 const NUMERIC_KEYS = new Set([
-  'starting_price', 'increment', 'buyout_price', 'current_price', 'winning_amount', 'my_amount', 'amount', 'total',
-  'shipping_fee', 'revenue_paid', 'revenue_open',
+  'cost', 'cost_total', 'cost_min', 'cost_max', 'price', 'gross', 'expenses', 'profit', 'total_paid', 'cash_in', 'cash_out',
+  'cost_in', 'given_cost', 'received_value', 'realized_gain', 'cash_paid', 'cash_received', 'cost_basis', 'amount',
+  'assigned_value', 'book_cost', 'revenue', 'sale_expenses', 'net_revenue', 'cogs', 'other_expenses', 'writeoffs',
+  'trade_gain', 'purchases', 'cash_net', 'investment', 'estimated_difference', 'units', 'qty', 'available', 'reserved',
+  'sold', 'traded', 'written_off', 'total', 'units_sold', 'sales', 'trades', 'purchase_count', 'cards_count', 'operations',
+  'units_in', 'units_out', 'reserved_stale', 'no_photo', 'stale_stock', 'loss_sales', 'card_purchases', 'exp_envio', 'exp_produtos',
+  'exp_outros', 'disbursements', 'units_acquired', 'in_purchase', 'in_other', 'in_trade', 'out_sale', 'out_trade', 'out_writeoff', 'ops',
+  'given_value', 'received_units', 'listed', 'max_qty',
 ])
-function norm<T>(v: T): T {
-  if (v instanceof Date) return v.toISOString() as T
+function norm<T>(v: T, numeric = false): T {
+  if (v instanceof Date) return v.toISOString().slice(0, 10) as T
   if (typeof v === 'bigint') return Number(v) as T
-  if (Array.isArray(v)) return v.map(norm) as T
+  if (Array.isArray(v)) return v.map((x) => norm(x, numeric)) as T
   if (v && typeof v === 'object') {
     const o: Record<string, unknown> = {}
     for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-      o[k] = NUMERIC_KEYS.has(k) && x !== null && x !== undefined && x !== '' ? Number(x) : norm(x)
+      o[k] = (NUMERIC_KEYS.has(k) || k === 'allocation') && x !== null && x !== undefined && x !== '' && typeof x !== 'object' ? Number(x) : norm(x, k === 'allocation')
     }
     return o as T
   }
+  if (numeric && v !== null && v !== undefined && v !== '') return Number(v) as T
   return v
 }
 const q = async <T,>(fn: string, args?: Record<string, unknown>) => norm(await rpc<T>(fn, args))
 
-export const api = {
-  // public
-  settings: () => q<Settings>('get_settings'),
-  auctions: (scope: 'live' | 'upcoming' | 'closed', limit = 12, offset = 0) =>
-    q<Auction[]>('list_auctions', { p_scope: scope, p_limit: limit, p_offset: offset }).then((x) => x ?? []),
-  auction: (id: string) => q<Auction | null>('get_auction', { p_id: id }),
-  lot: (id: string) => q<Lot | null>('get_lot', { p_id: id }),
-  board: (lotId: string) => q<BoardBid[]>('lot_bid_board', { p_lot_id: lotId }).then((x) => x ?? []),
-  catalog: (f: { search?: string; language?: CardLanguage | null; condition?: CardCondition | null; kind?: LotKind | null; limit?: number; offset?: number }) =>
-    q<Paged<Lot>>('list_catalog', {
-      p_search: f.search ?? '', p_language: f.language ?? null, p_condition: f.condition ?? null, p_kind: f.kind ?? null,
-      p_limit: f.limit ?? 24, p_offset: f.offset ?? 0,
-    }),
-  history: (limit = 24, offset = 0) => q<Paged<Lot>>('list_history', { p_limit: limit, p_offset: offset }),
-  featured: (limit = 12) => q<Lot[]>('list_featured_cards', { p_limit: limit }).then((x) => x ?? []),
-  searchPokemon: (query: string, limit = 20) => q<Pokemon[]>('search_pokemon', { p_query: query, p_limit: limit }).then((x) => x ?? []),
-  myFavorites: () => q<Pokemon[]>('my_favorites').then((x) => x ?? []),
-  addFavorite: (id: number) => rpc<void>('add_favorite_pokemon', { p_pokemon_id: id }),
-  removeFavorite: (id: number) => rpc<void>('remove_favorite_pokemon', { p_pokemon_id: id }),
-  nudgeClose: () => rpc<unknown>('close_due_lots').catch(() => null),
-
-  // participant
-  me: () => q<Profile | null>('get_my_profile'),
-  updateMe: (full_name: string, whatsapp: string, notify_prefs?: Profile['notify_prefs']) =>
-    rpc<void>('update_my_profile', { p_full_name: full_name, p_whatsapp: whatsapp, p_notify_prefs: notify_prefs ?? null }),
-  placeBid: (lotId: string, amount: number, clientKey: string) =>
-    q<BidResult>('place_bid', { p_lot_id: lotId, p_amount: amount, p_client_key: clientKey }),
-  buyNow: (lotId: string, clientKey: string) => q<BidResult>('buy_now', { p_lot_id: lotId, p_client_key: clientKey }),
-  myBids: () => q<Lot[]>('my_bids').then((x) => x ?? []),
-  myWins: () => q<{ wins: Lot[]; offers: TransferOffer[] }>('my_wins'),
-  respondTransfer: (id: string, accept: boolean) =>
-    q<{ status: string; order_id?: string }>('respond_transfer', { p_transfer_id: id, p_accept: accept }),
-  myOrders: () => q<Order[]>('my_orders').then((x) => x ?? []),
-  order: (id: string) => q<Order | null>('get_order', { p_id: id }),
-  submitProof: (orderId: string, path: string) => rpc<string>('submit_payment_proof', { p_order_id: orderId, p_file_path: path }),
-  myStored: () => q<StoredItem[]>('my_stored').then((x) => x ?? []),
-  requestShipment: (ids: string[], method: ShipmentMethod, recipient = '', address: Record<string, string> = {}, postal = '') =>
-    rpc<string>('request_shipment', { p_item_ids: ids, p_method: method, p_recipient: recipient, p_address: address, p_postal_code: postal }),
-  notifications: (limit = 50) => q<{ unread: number; items: Notification[] }>('my_notifications', { p_limit: limit }),
-  markRead: (ids: number[] | null = null) => rpc<number>('mark_notifications_read', { p_ids: ids }),
-
-  // admin
-  admin: {
-    overview: () => q<Overview>('admin_overview'),
-    auctions: () => q<Auction[]>('admin_list_auctions').then((x) => x ?? []),
-    auction: (id: string) => q<Auction | null>('admin_get_auction', { p_id: id }),
-    saveAuction: (p: { id?: string; title: string; description: string; starts_at: string; ends_at: string; payment_due_at?: string | null; sync_lot_ends?: boolean }) =>
-      rpc<string>('admin_save_auction', { p }),
-    saveLot: (p: {
-      id?: string; auction_id: string; kind: LotKind; title: string; description: string; starting_price: number;
-      increment: number; buyout_price: number | null; ends_at?: string | null; position?: number; card_ids: string[]
-    }) => rpc<string>('admin_save_lot', { p }),
-    deleteLot: (id: string) => rpc<void>('admin_delete_lot', { p_id: id }),
-    publish: (id: string) => rpc<void>('admin_publish_auction', { p_auction_id: id }),
-    unpublish: (id: string) => rpc<void>('admin_unpublish_auction', { p_auction_id: id }),
-    cancelAuction: (id: string, reason: string) => rpc<void>('admin_cancel_auction', { p_auction_id: id, p_reason: reason }),
-    duplicate: (id: string, starts: string, ends: string) =>
-      rpc<string>('admin_duplicate_auction', { p_auction_id: id, p_starts_at: starts, p_ends_at: ends }),
-    cancelLot: (id: string, reason: string) => rpc<void>('admin_cancel_lot', { p_lot_id: id, p_reason: reason }),
-    endLotNow: (id: string, reason: string) => rpc<void>('admin_end_lot_now', { p_lot_id: id, p_reason: reason }),
-    cards: (search = '', limit = 60, offset = 0) =>
-      q<Paged<Card>>('admin_list_cards', { p_search: search, p_limit: limit, p_offset: offset }),
-    saveCard: (p: Partial<Card> & { title: string; language: CardLanguage; condition: CardCondition }) =>
-      rpc<string>('admin_save_card', { p }),
-    deleteCard: (id: string) => rpc<void>('admin_delete_card', { p_id: id }),
-    setCardPokemon: (cardId: string, ids: number[]) => rpc<void>('admin_set_card_pokemon', { p_card_id: cardId, p_pokemon_ids: ids }),
-    addPokemon: (name: string, dex: number | null) => rpc<number>('admin_add_pokemon', { p_name: name, p_dex: dex }),
-    participants: (search = '') => q<Participant[]>('admin_list_participants', { p_search: search }).then((x) => x ?? []),
-    setRole: (userId: string, role: Role) => rpc<void>('admin_set_role', { p_user_id: userId, p_role: role }),
-    bids: (lotId: string | null = null, limit = 150) => q<AdminBid[]>('admin_list_bids', { p_lot: lotId, p_limit: limit }).then((x) => x ?? []),
-    ranking: (lotId: string) => q<LotRanking>('admin_lot_ranking', { p_lot: lotId }),
-    orders: (status: string | null = null) => q<Order[]>('admin_list_orders', { p_status: status }).then((x) => x ?? []),
-    reviewPayment: (orderId: string, approve: boolean, note = '') =>
-      rpc<void>('admin_review_payment', { p_order_id: orderId, p_approve: approve, p_note: note }),
-    setOrderDue: (orderId: string, due: string) => rpc<void>('admin_set_order_due', { p_order_id: orderId, p_due: due }),
-    markDefault: (orderId: string, reason: string) => rpc<void>('admin_mark_default', { p_order_id: orderId, p_reason: reason }),
-    offerNext: (lotId: string, reason: string, paymentDue: string | null, hours = 24) =>
-      q<{ transfer_id: string; rank: number; amount: number; expires_at: string }>('admin_offer_next_bidder', {
-        p_lot_id: lotId, p_reason: reason, p_payment_due: paymentDue, p_accept_hours: hours,
-      }),
-    cancelTransfer: (id: string, reason: string) => rpc<void>('admin_cancel_transfer', { p_transfer_id: id, p_reason: reason }),
-    shipments: (status: string | null = null) => q<Shipment[]>('admin_list_shipments', { p_status: status }).then((x) => x ?? []),
-    updateShipment: (id: string, status: ShipmentStatus, fee: number | null, tracking: string | null, notes: string | null) =>
-      rpc<void>('admin_update_shipment', { p_id: id, p_status: status, p_fee: fee, p_tracking: tracking, p_notes: notes }),
-    stored: () => q<AdminStored[]>('admin_list_stored').then((x) => x ?? []),
-    audit: (limit = 100) => q<AuditEntry[]>('admin_audit', { p_limit: limit }).then((x) => x ?? []),
-    saveSettings: (pix: string, card: string, pickup: string) =>
-      rpc<void>('admin_save_settings', { p_pix_key: pix, p_card_link: card, p_pickup_info: pickup }),
-  },
+export interface UnitInput {
+  /** ignored for sealed products */
+  condition?: CardCondition
+  cost: number
+  notes?: string
+}
+export type CardInput = Partial<Omit<CardBase, 'id' | 'source'>> & { name: string; language: CardBase['language']; api_snapshot?: unknown }
+export interface AcquisitionInput {
+  kind: AcquisitionKind
+  client_key: string
+  occurred_on: string
+  description?: string
+  items: { card_id?: string; card?: CardInput; units: UnitInput[] }[]
+  expenses?: { category: ExpenseCategory; amount: number; description?: string }[]
+}
+export interface SaleInput {
+  client_key: string
+  occurred_on: string
+  description?: string
+  items: { unit_id: string; price: number }[]
+  expenses?: { category: ExpenseCategory; amount: number; description?: string }[]
+}
+export interface TradeInput {
+  client_key?: string
+  occurred_on?: string
+  description?: string
+  given_unit_ids: string[]
+  /** negotiated value of what Gimmy Cards hands over (information only) */
+  given_value?: number
+  cash_paid: number
+  cash_received: number
+  /** assigned_value is per unit; qty defaults to 1 */
+  received: { card_id?: string; card?: CardInput; condition?: CardCondition; qty?: number; assigned_value: number }[]
+}
+export interface CardFilters {
+  search?: string
+  language?: string
+  condition?: string
+  status?: string
+  pokemon?: string
+  collection?: string
+  cost_min?: string
+  cost_max?: string
+  acquired_from?: string
+  acquired_to?: string
+  kind?: '' | 'card' | 'sealed'
+  category?: '' | SealedCategory
+  origin?: '' | 'purchase' | 'manual' | 'trade'
+  listed?: '' | 'yes' | 'no'
+  sort?: string
+  limit?: number
+  offset?: number
 }
 
-export async function imageUrl(path: string | null | undefined, variant: 'thumb' | 'full' = 'full') {
-  return (await getBackend()).storage.imageUrl(path, variant)
+export const api = {
+  me: () => q<Profile | null>('get_my_profile'),
+  updateMe: (full_name: string, whatsapp: string) => rpc<void>('update_my_profile', { p_full_name: full_name, p_whatsapp: whatsapp, p_notify_prefs: null }),
+
+  // stock
+  cards: (f: CardFilters) => q<CardList>('inv_list_cards', { p: f }),
+  card: (id: string) => q<CardDetail | null>('inv_get_card', { p_id: id }),
+  updateCard: (id: string, p: Partial<CardInput>) => rpc<void>('inv_update_card', { p_id: id, p }),
+  facets: () => q<Facets>('inv_facets'),
+  unitPicker: (search = '', cardId: string | null = null) => q<Unit[]>('inv_unit_picker', { p_search: search, p_card: cardId }).then((x) => x ?? []),
+  updateUnit: (id: string, p: { condition?: CardCondition; cost?: number; notes?: string; front_path?: string | null; back_path?: string | null }) =>
+    rpc<void>('inv_update_unit', { p_id: id, p }),
+  setUnitStatus: (id: string, status: Exclude<UnitStatus, 'sold' | 'traded'>, note = '') =>
+    rpc<void>('inv_set_unit_status', { p_id: id, p_status: status, p_note: note }),
+
+  // operations
+  registerAcquisition: (p: AcquisitionInput) => rpc<string>('inv_register_acquisition', { p }),
+  cancelAcquisition: (id: string, reason: string) => rpc<void>('inv_cancel_acquisition', { p_id: id, p_reason: reason }),
+  acquisitions: (p: { from?: string; to?: string; type?: string } = {}) => q<AcquisitionListItem[]>('inv_list_acquisitions', { p }).then((x) => x ?? []),
+  acquisition: (id: string) => q<AcquisitionDetail | null>('inv_get_acquisition', { p_id: id }),
+  tradePreview: (p: TradeInput) => q<TradePreview>('inv_trade_preview', { p }),
+  registerTrade: (p: TradeInput) => rpc<string>('inv_register_trade', { p }),
+  registerSale: (p: SaleInput) => rpc<string>('inv_register_sale', { p }),
+  cancelSale: (id: string, reason: string) => rpc<void>('inv_cancel_sale', { p_id: id, p_reason: reason }),
+  sales: (p: { from?: string; to?: string; status?: string; search?: string } = {}) => q<Sale[]>('inv_list_sales', { p }).then((x) => x ?? []),
+  sale: (id: string) => q<Sale | null>('inv_get_sale', { p_id: id }),
+  recordExpense: (p: { client_key: string; occurred_on: string; category: ExpenseCategory; amount: number; description: string; sale_id?: string; acquisition_id?: string; trade_id?: string }) =>
+    rpc<string>('fin_record_expense', { p }),
+  cancelExpense: (id: string, reason: string) => rpc<void>('fin_cancel_expense', { p_id: id, p_reason: reason, p_cascade: false }),
+  expenses: (p: { from?: string; to?: string; category?: string; status?: string } = {}) =>
+    q<{ items: Expense[]; by_category: Partial<Record<ExpenseCategory, number>>; card_purchases: number }>('fin_list_expenses', { p }).then((r) => ({
+      items: r?.items ?? [],
+      card_purchases: Number(r?.card_purchases ?? 0),
+      by_category: Object.fromEntries(Object.entries(r?.by_category ?? {}).map(([k, v]) => [k, Number(v)])) as Partial<Record<ExpenseCategory, number>>,
+    })),
+
+  // analysis
+  dashboard: (from: string, to: string) => q<Dashboard>('fin_dashboard', { p_from: from, p_to: to }),
+  audit: (p: { entity?: string; actor?: string; from?: string; to?: string; limit?: number; offset?: number } = {}) =>
+    q<{ total: number; items: AuditEntry[] }>('audit_list', { p }),
+  report: <T = Record<string, unknown>,>(kind: ReportKind, from?: string, to?: string) =>
+    q<T[]>('report_rows', { p_kind: kind, p_from: from ?? null, p_to: to ?? null }).then((x) => x ?? []),
+
+  findApiCards: (ids: string[]) => q<{ id: string; api_id: string; api_lang: string; available: number }[]>('inv_find_api_cards', { p_ids: ids }).then((x) => x ?? []),
+
+  // marketplace (admin)
+  listings: (p: { card_id?: string; published?: boolean } = {}) => q<Listing[]>('mkt_admin_listings', { p }).then((x) => x ?? []),
+  saveListing: (p: { id?: string; card_id?: string; condition?: CardCondition | null; price: number; description?: string; published?: boolean; featured?: boolean; photo_unit_id?: string; photo_front?: string | null; photo_back?: string | null }) =>
+    rpc<string>('mkt_save_listing', { p }),
+  setPublished: (id: string, published: boolean) => rpc<void>('mkt_set_published', { p_id: id, p_published: published }),
+  updateContact: (p: { whatsapp?: string; instagram?: string }) => rpc<void>('mkt_update_contact', { p }),
+  storeContact: () => rpc<{ whatsapp: string; instagram: string } | null>('mkt_contact'),
+
+  // team
+  team: () => q<TeamMember[]>('team_list').then((x) => x ?? []),
+  grantAccess: (email: string) => rpc<string>('team_grant', { p_email: email }),
+  revokeAccess: (id: string) => rpc<void>('team_revoke', { p_user: id }),
+}
+
+export interface CatalogFilters {
+  search?: string
+  kind?: '' | 'card' | 'sealed'
+  category?: string
+  language?: string
+  condition?: string
+  pokemon?: string
+  collection?: string
+  price_min?: string
+  price_max?: string
+  featured?: boolean
+  sort?: 'featured' | 'price_asc' | 'price_desc' | 'name'
+  limit?: number
+  offset?: number
+}
+
+/** Public marketplace: the only calls a visitor (no login) can make. */
+export const store = {
+  catalog: (p: CatalogFilters) => q<{ total: number; items: PublicItem[] }>('mkt_catalog', { p }).then((r) => ({ total: Number(r?.total ?? 0), items: r?.items ?? [] })),
+  item: (id: string) => q<PublicItem | null>('mkt_item', { p_id: id }),
+  check: (ids: string[]) => (ids.length ? q<PublicItem[]>('mkt_check', { p_ids: ids }).then((x) => x ?? []) : Promise.resolve([] as PublicItem[])),
+  facets: () => q<PublicFacets>('mkt_facets'),
+  contact: () => rpc<{ whatsapp: string; instagram: string } | null>('mkt_contact').then((c) => c ?? undefined),
 }

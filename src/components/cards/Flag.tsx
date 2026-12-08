@@ -34,5 +34,13 @@ export function Flag({ lang, className = 'h-3 w-[18px]' }: { lang: CardLanguage;
           <path d="M3.6 1.6l.6 1.8h1.9l-1.5 1.1.6 1.8-1.6-1.1-1.5 1.1.6-1.8L1.5 3.4h1.9z" fill="#FFDE00" />
         </svg>
       )
+    default:
+      return (
+        <svg {...common}>
+          <rect width="18" height="12" fill="#5d6f74" />
+          <circle cx="9" cy="6" r="3.6" fill="none" stroke="#fff" strokeWidth="1" />
+          <path d="M5.4 6h7.2M9 2.4c-1.6 2-1.6 5.2 0 7.2M9 2.4c1.6 2 1.6 5.2 0 7.2" fill="none" stroke="#fff" strokeWidth=".8" />
+        </svg>
+      )
   }
 }

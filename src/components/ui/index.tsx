@@ -4,10 +4,8 @@ import {
   type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, Loader2, X } from 'lucide-react'
-import { splitDuration } from '@/lib/format'
-import { useNow } from '@/hooks/useNow'
 import { Mascot, type MascotPose } from '@/components/brand/Mascot'
 
 export { clsx as cx }
@@ -392,33 +390,6 @@ export function Spinner({ label = 'Carregando' }: { label?: string }) {
   )
 }
 
-/**
- * "Ao vivo" indicator — red is reserved for this state only. Always carries
- * text (never colour alone). Callers must only render it for auctions that
- * are actually live.
- */
-export function LiveBadge({ className, size = 'md', label = 'Ao vivo' }: { className?: string; size?: 'sm' | 'md'; label?: string }) {
-  return (
-    <span
-      className={clsx(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-live font-bold tracking-[0.06em] text-white uppercase shadow-[0_0_0_1px_rgb(255_255_255/.08)_inset]',
-        size === 'sm' ? 'h-6 px-2 text-[11px]' : 'h-7 px-2.5 text-[12px]',
-        className,
-      )}
-    >
-      <span aria-hidden className="relative grid size-2 place-items-center">
-        <span className="live-ring absolute inset-0 rounded-full bg-white" />
-        <span className="relative size-2 rounded-full bg-white" />
-      </span>
-      {label}
-    </span>
-  )
-}
-
-/**
- * Empty lists use the sleeping mascot ("nothing yet"); pass `mascot="confused"`
- * for "no results / not found", or `false` to show the icon instead.
- */
 export function EmptyState({ icon, title, children, action, mascot = 'sleeping' }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode; mascot?: MascotPose | false }) {
   return (
     <div className="flex flex-col items-center rounded-[1.75rem] border border-dashed border-line-strong px-6 py-12 text-center">
@@ -461,69 +432,6 @@ export function SectionTitle({ eyebrow, title, children, action, as: As = 'h2' }
       </div>
       {action}
     </div>
-  )
-}
-
-// ---------------------------------------------------------------------
-// Countdown — tabular digits, urgency tone in the last hour
-// ---------------------------------------------------------------------
-export function Countdown({ to, compact, onEnd, label = 'Encerra em' }: { to: string; compact?: boolean; onEnd?: () => void; label?: string }) {
-  const now = useNow()
-  const ms = new Date(to).getTime() - now
-  const fired = useRef(false)
-  useEffect(() => {
-    if (ms <= 0 && !fired.current) {
-      fired.current = true
-      onEnd?.()
-    }
-  }, [ms, onEnd])
-  const { d, h, m, s } = splitDuration(ms)
-  const urgent = ms > 0 && ms < 3600_000
-  const p = (n: number) => String(n).padStart(2, '0')
-  if (ms <= 0) return <span className="font-semibold text-muted">Encerrado</span>
-  if (compact)
-    return (
-      <span className={clsx('tabular font-semibold', urgent ? 'text-danger' : 'text-ink')} aria-label={`${label} ${d ? d + ' dias, ' : ''}${h} horas e ${m} minutos`}>
-        {d > 0 && `${d}d `}
-        {p(h)}:{p(m)}:{p(s)}
-      </span>
-    )
-  const units = [
-    ...(d > 0 ? [{ v: d, l: d === 1 ? 'dia' : 'dias' }] : []),
-    { v: h, l: 'h' },
-    { v: m, l: 'min' },
-    { v: s, l: 's' },
-  ]
-  return (
-    <div role="timer" aria-live="off" aria-label={`${label} ${d ? d + ' dias, ' : ''}${h} horas, ${m} minutos`} className="flex items-end gap-1.5">
-      {units.map((u, i) => (
-        <div key={i} className="flex items-baseline gap-0.5">
-          <span className={clsx('tabular text-3xl leading-none font-bold sm:text-4xl', urgent ? 'text-danger' : 'text-ink')}>{u.l === 'dia' || u.l === 'dias' ? u.v : p(u.v)}</span>
-          <span className="text-sm font-medium text-subtle">{u.l}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** Animated number that rolls when the value changes. */
-export function RollingPrice({ value, className }: { value: string; className?: string }) {
-  const reduce = useReducedMotion()
-  return (
-    <span className={clsx('relative inline-flex overflow-hidden tabular', className)} aria-live="polite">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={value}
-          initial={reduce ? false : { y: '70%', opacity: 0, filter: 'blur(4px)' }}
-          animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
-          exit={reduce ? undefined : { y: '-70%', opacity: 0, filter: 'blur(4px)' }}
-          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-          className="inline-block"
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
-    </span>
   )
 }
 

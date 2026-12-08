@@ -15,6 +15,10 @@ const MIGRATIONS = [
   '20261110000350_api.sql',
   '20261111000100_pokemon_favorites.sql',
   '20261111000200_payment_deadline_18h.sql',
+  '20261122000100_inventory_finance.sql',
+  '20261123000100_v7_refinements.sql',
+  '20261125000100_v8_catalog_marketplace.sql',
+  '20261126000100_v9_listing_photos_settings.sql',
 ]
 
 const SUPABASE_STUB = `

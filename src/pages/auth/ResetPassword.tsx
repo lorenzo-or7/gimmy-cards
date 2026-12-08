@@ -24,7 +24,7 @@ export default function ResetPassword() {
     try {
       await backend.auth.updatePassword(pw)
       toast({ kind: 'success', title: 'Senha atualizada' })
-      nav('/conta', { replace: true })
+      nav('/painel', { replace: true })
     } catch (err) {
       setError(errorMessage(err))
     } finally {

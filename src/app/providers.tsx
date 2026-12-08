@@ -3,20 +3,16 @@ import { AnimatePresence, motion } from 'motion/react'
 import { CheckCircle2, CircleAlert, Info, X } from 'lucide-react'
 import { getBackend, onBoot, reportBoot, type Backend, type Session } from '@/lib/backend'
 import { api } from '@/lib/api'
-import type { Profile, Settings } from '@/lib/types'
-import { setServerOffset } from '@/hooks/useNow'
-import { preferencesAllowed } from '@/components/layout/CookieNotice'
+import type { Profile } from '@/lib/types'
 
 // ---------------------------------------------------------------------
-// Backend + settings
+// Backend
 // ---------------------------------------------------------------------
 interface BackendCtx {
   backend: Backend
-  settings: Settings | null
 }
 const BackendContext = createContext<BackendCtx | null>(null)
 export const useBackend = () => useContext(BackendContext)!.backend
-export const useSettings = () => useContext(BackendContext)!.settings
 export const useImage = () => {
   const b = useBackend()
   return b.storage.imageUrl
@@ -25,24 +21,16 @@ export const useImage = () => {
 export function BackendProvider({ children, fallback }: { children: ReactNode; fallback: (leaving: boolean) => ReactNode }) {
   const [backend, setBackend] = useState<Backend | null>(null)
   const [splashGone, setSplashGone] = useState(false)
-  const [settings, setSettings] = useState<Settings | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   useEffect(() => {
     getBackend()
-      .then(async (b) => {
+      .then((b) => {
         let total = 0
         const off = onBoot((x) => (total = x.total))
         off()
-        reportBoot(Math.max(total - 1, 0), total, 'Sincronizando o horário oficial')
-        const t0 = Date.now()
-        const s = await api.settings().catch(() => null)
         reportBoot(total, total, 'Pronto')
         setBackend(b)
         setTimeout(() => setSplashGone(true), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520)
-        if (s) {
-          setSettings(s)
-          setServerOffset(new Date(s.now).getTime() - (t0 + Date.now()) / 2)
-        }
       })
       .catch((e) => setFailed(String(e?.message ?? e)))
   }, [])
@@ -50,15 +38,15 @@ export function BackendProvider({ children, fallback }: { children: ReactNode; f
     return (
       <div role="alert" className="grid min-h-dvh place-items-center p-6 text-center">
         <div>
-          <p className="text-xl font-semibold">Não foi possível iniciar a plataforma.</p>
-          <p className="mt-2 text-muted">Atualize a página. Se continuar, avise a equipe Gimmy Cards.</p>
+          <p className="text-xl font-semibold">Não foi possível abrir o sistema.</p>
+          <p className="mt-2 text-muted">Atualize a página. Se o erro continuar, fale com quem cuida do sistema.</p>
           <p className="mt-4 text-sm text-subtle">{failed}</p>
         </div>
       </div>
     )
   if (!backend) return <>{fallback(false)}</>
   return (
-    <BackendContext.Provider value={{ backend, settings }}>
+    <BackendContext.Provider value={{ backend }}>
       {children}
       {!splashGone && fallback(true)}
     </BackendContext.Provider>
@@ -73,7 +61,6 @@ interface AuthCtx {
   profile: Profile | null
   loading: boolean
   isAdmin: boolean
-  isSuperAdmin: boolean
   refreshProfile(): Promise<void>
 }
 const AuthContext = createContext<AuthCtx | null>(null)
@@ -112,7 +99,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       isAdmin: profile?.role === 'admin' || profile?.role === 'super_admin',
-      isSuperAdmin: profile?.role === 'super_admin',
       refreshProfile: async () => setProfile(await api.me()),
     }),
     [session, profile, loading],
@@ -133,7 +119,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]:not([media])')?.setAttribute('content', theme === 'dark' ? '#0B1218' : '#FFF9ED')
     try {
-      if (preferencesAllowed()) localStorage.setItem('gimmy-theme', theme)
+      localStorage.setItem('gimmy-theme', theme)
     } catch {
       /* ignore */
     }
