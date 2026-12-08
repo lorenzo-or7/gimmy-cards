@@ -11,6 +11,7 @@ import { store } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { money, sealedLabel } from '@/lib/format'
 import { freshContact, openExternal } from '@/hooks/useContact'
+import { isSupabaseConfigured } from '@/lib/backend'
 import { cart, useCart, whatsappHref, whatsappMessage, type CartLine } from '@/lib/store'
 import type { PublicItem } from '@/lib/types'
 import { AvailabilityTag, ItemArt, ItemMeta, QtyStepper } from './StoreBits'
@@ -79,7 +80,7 @@ export default function Cart() {
       const [changes, contact] = await Promise.all([run(), freshContact()])
       const now = cart.lines().filter((l) => l.item.availability !== 'unavailable')
       if (changes === null || changes.length > 0 || now.length === 0) return
-      openExternal(whatsappHref(whatsappMessage(now), contact))
+      openExternal(whatsappHref(whatsappMessage(now, { demo: !isSupabaseConfigured }), contact))
     } finally {
       sending.current = false
     }
@@ -178,6 +179,7 @@ export default function Cart() {
               <li>Os itens não ficam reservados e nada é cobrado pelo site.</li>
               <li>Preço e disponibilidade são confirmados pela equipe na conversa.</li>
               <li>O carrinho fica salvo só neste aparelho.</li>
+              {!isSupabaseConfigured && <li className="font-semibold text-muted">Demonstração: a mensagem sai marcada como teste, com produtos fictícios.</li>}
             </ul>
             <button type="button" onClick={() => cart.clear()} className="mt-4 text-[13px] font-semibold text-muted hover:text-danger">Esvaziar carrinho</button>
           </div>

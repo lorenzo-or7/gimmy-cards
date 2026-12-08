@@ -13,6 +13,7 @@ import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import { cx, Spinner } from '@/components/ui'
 import { useContact } from '@/hooks/useContact'
 import { useCart, waUrl, type Contact } from '@/lib/store'
+import { asset } from '@/lib/paths'
 
 function useScrolled(y = 8) {
   const [s, setS] = useState(false)
@@ -281,7 +282,7 @@ function StoreFooter() {
         <div className="mt-14 flex flex-col gap-6 border-t border-line pt-7 md:flex-row md:items-center md:justify-between">
           <p className="text-[14px] text-subtle">© {new Date().getFullYear()} Gimmy Cards · Preços sujeitos a confirmação pelo WhatsApp.</p>
           <a href="https://lorenzo-or7.github.io/" target="_blank" rel="noopener noreferrer" aria-label="Or7, idealizado e desenvolvido por Lorenzo Orsetti (abre em nova aba)" className="inline-flex items-center self-start rounded-xl p-1.5 opacity-80 transition-opacity hover:opacity-100 md:self-auto">
-            <img src="/brand/or7-assinatura.webp" alt="Or7, idealizado e desenvolvido por Lorenzo Orsetti" width={720} height={102} className="h-auto w-[196px] sm:w-[220px]" loading="lazy" draggable={false} />
+            <img src={asset('/brand/or7-assinatura.webp')} alt="Or7, idealizado e desenvolvido por Lorenzo Orsetti" width={720} height={102} className="h-auto w-[196px] sm:w-[220px]" loading="lazy" draggable={false} />
           </a>
         </div>
       </div>

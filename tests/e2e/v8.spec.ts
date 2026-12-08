@@ -73,7 +73,8 @@ test.describe('marketplace (public)', () => {
     const url = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened[0])
     expect(url.startsWith('https://wa.me/5541991321991?text=')).toBe(true)
     const msg = decodeURIComponent(url.split('?text=')[1]).split(String.fromCharCode(160)).join(' ')
-    expect(msg).toBe(['Olá! Tenho interesse nestes produtos:', '', '1. *Rayquaza VMAX (Alt Art)* — R$ 2.490,00', 'Evolving Skies · 218/203 · ING · NM', '2. *2x Booster avulso Coroa Estelar* — 2 × R$ 32,00 = R$ 64,00', 'Coroa Estelar · PT-BR', '', '*Total: R$ 2.554,00*', 'Gostaria de combinar a compra!'].join('\n'))
+    // demo build: the message is explicitly marked as a test, then the full order
+    expect(msg).toBe(['*[TESTE · site de demonstração]*', 'Produtos e preços fictícios. Esta mensagem não é um pedido real.', '', 'Olá! Tenho interesse nestes produtos:', '', '1. *Rayquaza VMAX (Alt Art)* — R$ 2.490,00', 'Evolving Skies · 218/203 · ING · NM', '2. *2x Booster avulso Coroa Estelar* — 2 × R$ 32,00 = R$ 64,00', 'Coroa Estelar · PT-BR', '', '*Total: R$ 2.554,00*', 'Gostaria de combinar a compra!'].join('\n'))
 
     // opening WhatsApp registers nothing: still in stock and still in the catalog
     await page.goto('/catalogo?q=Rayquaza')
@@ -125,12 +126,13 @@ test.describe('admin V8', () => {
     await page.getByLabel('Código da carta').fill('sv03.5-150')
     await expect(page.getByText('Um resultado. Confira antes de seguir.')).toBeVisible()
     await expect(page.getByText('No estoque: 1')).toBeVisible() // already registered in the demo: same model is reused
-    await page.locator('section[aria-label="Resultados"] li button').first().click()
+    await page.locator('section[aria-label="Resultados da TCGdex"] li button').first().click()
     await expect(page.getByText('Confira a carta')).toBeVisible()
     await page.locator('label').filter({ hasText: 'Slightly Played' }).click()
     await expect(page.getByRole('radio', { name: /^SP/ })).toBeChecked()
     await page.getByLabel(/Custo de aquisição/).fill('31,90')
     await page.getByRole('button', { name: 'Aumentar quantidade' }).click()
+    await page.getByLabel('Anunciar também no marketplace').uncheck() // stock only here (listing covered in v92.spec)
     await page.getByRole('button', { name: 'Cadastrar' }).click()
     await expect(page.getByText(/Mewtwo: 2 unidades cadastradas \(R\$\s63,80\)/)).toBeVisible()
     await page.getByRole('link', { name: 'Adicionar fotos' }).click()
@@ -149,6 +151,7 @@ test.describe('admin V8', () => {
     await page.getByRole('button', { name: 'Cadastro manual' }).click()
     await page.getByLabel('Nome da carta').fill('Pikachu Promo Gimmy')
     await page.getByLabel(/Custo de aquisição/).fill('0')
+    await page.getByLabel('Anunciar também no marketplace').uncheck()
     await page.getByRole('button', { name: 'Cadastrar' }).click()
     await expect(page.getByText(/Pikachu Promo Gimmy: 1 unidade cadastrada/)).toBeVisible()
 
@@ -166,6 +169,7 @@ test.describe('admin V8', () => {
     await page.locator('label').filter({ hasText: /^Booster Box$/ }).click()
     await page.getByLabel('Quantidade').fill('2')
     await page.getByLabel('Custo por unidade').fill('610')
+    await page.getByLabel('Anunciar também no marketplace').uncheck() // listed later from the stock page (Anúncios flow)
     await page.getByRole('button', { name: 'Registrar produto' }).click()
     await expect(page.getByRole('heading', { name: 'Produto registrado' })).toBeVisible()
     await page.goto('/estoque?tipo=sealed&q=Destinos')
@@ -193,18 +197,22 @@ test.describe('admin V8', () => {
     await login(page, 'Fabricio', '/aquisicoes/troca')
     await page.getByLabel('Buscar no estoque').fill('Sylveon')
     await page.locator('label').filter({ hasText: 'Sylveon V' }).first().click()
-    await page.getByLabel(/Valor negociado do que vocês entregam/).fill('300')
-    await page.getByRole('radio', { name: 'Produto selado' }).click()
+    await page.getByLabel(/Valor negociado do que a Gimmy entrega/).fill('300')
+    await page.getByRole('button', { name: /Continuar/ }).first().click()
+    await page.getByRole('tab', { name: 'Produto selado' }).click()
+    await page.getByRole('button', { name: 'Produto selado ainda não cadastrado' }).click()
     await page.getByLabel('Nome do produto').fill('ETB Coroa Estelar')
     await page.getByLabel('Valor negociado (cada)').fill('220')
-    await page.getByRole('radio', { name: 'A Gimmy recebeu' }).click()
-    await page.getByLabel('Valor recebido').fill('80')
-    await page.getByRole('button', { name: 'Revisar valores' }).first().click()
-    const dialog = page.getByRole('dialog', { name: 'Confirmar troca?' })
-    await expect(dialog.getByText('R$ 300,00')).toBeVisible() // negotiated, information only
-    await expect(dialog.getByText('R$ 207,05').first()).toBeVisible() // book cost of Sylveon V
-    await expect(dialog.getByText('R$ 127,05').first()).toBeVisible() // basis = 207,05 − 80
-    await dialog.getByRole('button', { name: 'Confirmar troca' }).click()
+    await page.getByLabel('Anunciar também no marketplace').uncheck()
+    await page.getByRole('button', { name: /Continuar/ }).first().click()
+    await page.getByRole('radio', { name: /A Gimmy recebe/ }).click()
+    await page.getByLabel('Quanto a Gimmy recebe').fill('80')
+    await page.getByRole('button', { name: /Continuar/ }).first().click()
+    const review = page.getByRole('region', { name: /Revisar e confirmar/ })
+    await expect(review.getByText('R$ 300,00')).toBeVisible() // negotiated, information only
+    await expect(review.getByText('R$ 207,05').first()).toBeVisible() // book cost of Sylveon V
+    await expect(review.getByText('R$ 127,05').first()).toBeVisible() // basis = 207,05 − 80
+    await page.getByRole('button', { name: 'Confirmar troca' }).click()
     await expect(page.getByRole('heading', { name: 'Troca registrada' })).toBeVisible()
     await page.goto('/estoque?tipo=sealed&q=Coroa')
     await expect(page.getByRole('link', { name: /ETB Coroa Estelar/ }).first()).toBeVisible()

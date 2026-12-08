@@ -113,7 +113,7 @@ test.describe('admin V9', () => {
     await mockTcgdex(page)
     await login(page, 'Fabricio', '/entrada-rapida')
     await page.getByLabel('Código da carta').fill('sv03.5-150')
-    await page.locator('section[aria-label="Resultados"] li button').first().click()
+    await page.locator('section[aria-label="Resultados da TCGdex"] li button').first().click()
     await page.locator('label').filter({ hasText: 'Slightly Played' }).click()
     await page.getByRole('button', { name: 'Aumentar quantidade' }).click()
     await page.locator('label').filter({ hasText: /^Troca\s*Só itens$/ }).click()
@@ -123,7 +123,8 @@ test.describe('admin V9', () => {
     await expect(page.getByRole('heading', { name: 'Mewtwo', level: 2 })).toBeVisible()
     await page.getByLabel('Buscar no estoque').fill('Sylveon')
     await page.locator('label').filter({ hasText: 'Sylveon V' }).first().click()
-    await expect(page.getByText('R$ 207,05').first()).toBeVisible() // book cost of what leaves = cost of what enters
+    await expect(page.getByText('R$ 207,05').locator('visible=true').first()).toBeVisible() // book cost of what leaves = cost of what enters
+    await page.getByLabel('Anunciar também no marketplace').uncheck()
     await page.getByRole('button', { name: 'Registrar troca' }).click()
     await expect(page.getByText(/Mewtwo: 2 unidades recebidas em troca \(custo R\$\s207,05\)/)).toBeVisible()
     await page.goto('/aquisicoes')
@@ -136,10 +137,11 @@ test.describe('admin V9', () => {
     await mockTcgdex(page)
     await login(page, 'Hebert', '/entrada-rapida')
     await page.getByLabel('Código da carta').fill('sv03.5-150')
-    await page.locator('section[aria-label="Resultados"] li button').first().click()
+    await page.locator('section[aria-label="Resultados da TCGdex"] li button').first().click()
     await page.locator('label').filter({ hasText: 'Troca + dinheiro' }).click()
     await page.getByLabel('Buscar no estoque').fill('Ninetales')
     await page.locator('label').filter({ hasText: 'Ninetales' }).first().click()
+    await page.getByLabel('Anunciar também no marketplace').uncheck()
     await page.getByRole('button', { name: 'Registrar troca' }).click()
     await expect(page.getByRole('alert')).toContainText('Diga quem pagou a diferença')
     await page.getByRole('radio', { name: 'A Gimmy pagou' }).click()
@@ -172,6 +174,7 @@ test.describe('admin V9', () => {
     const text = decodeURIComponent(urls[0].split('?text=')[1])
     expect(text).toContain('Bulbasaur')
     expect(text).toMatch(/\*Total: R\$ [\d.,]+\*/)
+    expect(text.startsWith('*[TESTE · site de demonstração]*')).toBe(true) // demo messages can never pass for real orders
     // single-item link on the product page goes to the configured number too
     await page.goto('/catalogo?q=Bulbasaur')
     await page.getByRole('link', { name: /Bulbasaur/ }).first().click()

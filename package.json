@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:db": "vitest run tests/db",
     "test:e2e": "playwright test",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "build:pages": "tsc -b && vite build --base=/gimmy-cards/",
+    "test:pages": "playwright test -c playwright.pages.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

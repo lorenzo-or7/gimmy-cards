@@ -3,13 +3,14 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Moon, RotateCcw, Sun } from 'lucide-react'
 import { useAuth, useBackend, useTheme, useToast } from '@/app/providers'
 import { cx } from '@/components/ui'
+import { asset } from '@/lib/paths'
 
 /** Official logo, never stretched: width drives height via the intrinsic ratio (752×632). */
 export function Logo({ className, size = 'md' }: { className?: string; size?: 'xs' | 'nav' | 'sm' | 'md' | 'lg' }) {
   const w = { xs: 60, nav: 66, sm: 76, md: 104, lg: 220 }[size]
   return (
     <img
-      src={size === 'lg' ? '/brand/gimmy-cards-logo.webp' : '/brand/gimmy-cards-logo-sm.webp'}
+      src={asset(size === 'lg' ? '/brand/gimmy-cards-logo.webp' : '/brand/gimmy-cards-logo-sm.webp')}
       alt="Gimmy Cards"
       width={w}
       height={Math.round(w * (632 / 752))}

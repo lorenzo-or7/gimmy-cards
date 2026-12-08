@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ROUTER_BASE } from '@/lib/paths'
 import { MotionConfig } from 'motion/react'
 import { AuthProvider, BackendProvider, ThemeProvider, ToastProvider, useAuth } from '@/app/providers'
 import { Spinner } from '@/components/ui'
@@ -55,7 +56,7 @@ export default function App() {
         <BackendProvider fallback={(leaving) => <Splash leaving={leaving} />}>
           <AuthProvider>
             <ToastProvider>
-              <BrowserRouter>
+              <BrowserRouter basename={ROUTER_BASE}>
                 <Suspense fallback={<div className="pt-32"><Spinner /></div>}>
                   <Routes>
                     <Route path="entrar" element={<Login />} />

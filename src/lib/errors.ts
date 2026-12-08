@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   CASH_BOTH_WAYS: 'Escolha uma direção para o dinheiro: vocês pagaram ou receberam, não as duas.',
   INVALID_IMAGE: 'A imagem precisa vir da TCGdex ou ser enviada por vocês.',
   PRICE_REQUIRED: 'Informe um preço de anúncio maior que zero.',
+  LISTING_PRICE_REQUIRED: 'Informe o preço de anúncio de cada item marcado para anunciar, ou desmarque a opção. Nada foi registrado.',
   INVALID_PHONE: 'Informe o WhatsApp com DDI e DDD, por exemplo +55 41 99132-1991.',
   INVALID_URL: 'Use o link do perfil, por exemplo https://www.instagram.com/gimmycards/.',
   INVALID_UNIT: 'Escolha uma unidade deste item, na mesma condição e ainda em estoque.',

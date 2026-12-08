@@ -19,6 +19,7 @@ const MIGRATIONS = [
   '20261123000100_v7_refinements.sql',
   '20261125000100_v8_catalog_marketplace.sql',
   '20261126000100_v9_listing_photos_settings.sql',
+  '20261208000100_v92_list_on_register.sql',
 ]
 
 const SUPABASE_STUB = `

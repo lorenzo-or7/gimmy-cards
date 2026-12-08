@@ -4,6 +4,7 @@ import { ArrowLeftRight, Info } from 'lucide-react'
 import { useToast } from '@/app/providers'
 import { PhotoInput, useUploadPhoto } from '@/components/cards/CardVisuals'
 import { CardFields, DateField, Done, emptyCard, emptyUnits, expandExpenses, expandUnits, ExpenseLines, Summary, UnitsEditor, useClientKey, type CardDraft, type ExpenseDraft } from '@/components/forms/OpForms'
+import { emptyListing, listingError, listingPayload, ListingOption, type ListingDraft } from '@/components/forms/ListingOption'
 import { Row } from '@/components/layout/Bits'
 import { PageTitle, Panel } from '@/components/layout/Panels'
 import { Button, cx, Field, Input } from '@/components/ui'
@@ -31,10 +32,11 @@ export default function CardNew() {
   const [expenses, setExpenses] = useState<ExpenseDraft[]>([])
   const [front, setFront] = useState<File | null>(null)
   const [back, setBack] = useState<File | null>(null)
+  const [listing, setListing] = useState<ListingDraft>(() => emptyListing())
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [nameErr, setNameErr] = useState<string | undefined>()
-  const [done, setDone] = useState<{ cardId: string; n: number; total: number } | null>(null)
+  const [done, setDone] = useState<{ cardId: string; n: number; total: number; listed: boolean } | null>(null)
 
   const expanded = expandUnits(units)
   const total = round2(expanded.units.reduce((a, b) => a + b.cost, 0))
@@ -48,6 +50,8 @@ export default function CardNew() {
     }
     setNameErr(undefined)
     if (expanded.error) return setErr(expanded.error)
+    const lErr = listingError(listing)
+    if (lErr) return setErr(lErr)
     const exp = expandExpenses(expenses)
     if (exp.some((e) => !Number.isFinite(e.amount) || e.amount <= 0)) return setErr('Confira os valores das despesas.')
     setBusy(true)
@@ -58,12 +62,12 @@ export default function CardNew() {
         client_key: key,
         occurred_on: date,
         description: description.trim(),
-        items: [{ card: { ...card, name: card.name.trim(), front_path, back_path }, units: expanded.units }],
+        items: [{ card: { ...card, name: card.name.trim(), front_path, back_path }, units: expanded.units, listing: listingPayload(listing) }],
         expenses: mode === 'purchase' ? exp : [],
       })
       const detail = await api.acquisition(acqId)
-      setDone({ cardId: detail?.received[0]?.card_id ?? '', n: expanded.units.length, total })
-      toast({ kind: 'success', title: 'Carta cadastrada', body: `${expanded.units.length} ${expanded.units.length === 1 ? 'unidade entrou' : 'unidades entraram'} no estoque.` })
+      setDone({ cardId: detail?.received[0]?.card_id ?? '', n: expanded.units.length, total, listed: listing.publish })
+      toast({ kind: 'success', title: listing.publish ? 'Carta cadastrada e anunciada' : 'Carta cadastrada', body: `${expanded.units.length} ${expanded.units.length === 1 ? 'unidade entrou' : 'unidades entraram'} no estoque${listing.publish ? ' e no marketplace' : ''}.` })
     } catch (e) {
       setErr(errorMessage(e))
     } finally {
@@ -78,11 +82,11 @@ export default function CardNew() {
         title="Carta no estoque"
         actions={[
           { to: `/estoque/${done.cardId}`, label: 'Ver carta', primary: true },
-          { to: '/estoque', label: 'Voltar ao estoque' },
+          done.listed ? { to: '/anuncios', label: 'Ver anúncios' } : { to: '/estoque', label: 'Voltar ao estoque' },
         ]}
       >
         <p>
-          <b className="text-ink">{card.name}</b>: {done.n} {done.n === 1 ? 'unidade' : 'unidades'}, custo total {money(done.total)}.
+          <b className="text-ink">{card.name}</b>: {done.n} {done.n === 1 ? 'unidade' : 'unidades'}, custo total {money(done.total)}{done.listed ? '. Anúncio publicado no marketplace' : ''}.
         </p>
         <button
           type="button"
@@ -91,6 +95,7 @@ export default function CardNew() {
             setCard(emptyCard())
             setUnits(emptyUnits())
             setExpenses([])
+            setListing(emptyListing())
             setFront(null)
             setBack(null)
             newKey()
@@ -120,6 +125,9 @@ export default function CardNew() {
           </Panel>
           <Panel title="Unidades e custo">
             <UnitsEditor value={units} onChange={setUnits} />
+          </Panel>
+          <Panel title="Anúncio">
+            <ListingOption value={listing} onChange={setListing} units={expanded.units.length} conditions={expanded.units.map((u) => u.condition)} image="private" />
           </Panel>
           <Panel title="Como a carta entrou">
             <div role="radiogroup" aria-label="Forma de aquisição" className="grid gap-2 sm:grid-cols-2">
@@ -151,7 +159,7 @@ export default function CardNew() {
           footer={
             <>
               {err && <p role="alert" className="mb-3 rounded-2xl bg-danger-soft p-3 text-[14px] text-danger">{err}</p>}
-              <Button size="lg" className="w-full" loading={busy} onClick={save}>Salvar no estoque</Button>
+              <Button size="lg" className="w-full" loading={busy} onClick={save}>{listing.publish ? 'Salvar e anunciar' : 'Salvar no estoque'}</Button>
             </>
           }
         >

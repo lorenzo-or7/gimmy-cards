@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
 import type { Backend, Session, Topic } from './backend'
+import { asset, BASE } from './paths'
 
 // private bucket (20261122000200_inventory_storage.sql): read through signed URLs
 const CARD_BUCKET = 'inventory-images'
@@ -49,7 +50,7 @@ export function createSupabaseBackend(): Backend {
         await sb.auth.signOut()
       },
       async resetPassword(email) {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/nova-senha` })
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}${BASE}nova-senha` })
         if (error) throw new Error(error.message)
       },
       async updatePassword(password) {
@@ -78,11 +79,13 @@ export function createSupabaseBackend(): Backend {
       imageUrl(path, variant = 'full') {
         if (!path) return null
         if (path.startsWith('pub:')) return sb.storage.from(CATALOG_BUCKET).getPublicUrl(thumbOf(path.slice(4), variant)).data.publicUrl
-        if (path.startsWith(TCG_ASSETS) || /^\/produtos\/[a-z0-9-]+\.webp$/.test(path)) return path
+        if (path.startsWith(TCG_ASSETS)) return path
+        if (/^\/produtos\/[a-z0-9-]+\.webp$/.test(path)) return asset(path)
         return /^(data:image\/|blob:)/.test(path) ? path : null
       },
       async resolveImage(path, variant = 'full') {
-        if (/^(data:image\/|blob:)/.test(path) || path.startsWith(TCG_ASSETS) || path.startsWith('/produtos/')) return path
+        if (/^(data:image\/|blob:)/.test(path) || path.startsWith(TCG_ASSETS)) return path
+        if (/^\/produtos\/[a-z0-9-]+\.webp$/.test(path)) return asset(path)
         if (path.startsWith('pub:')) return this.imageUrl(path, variant)
         if (/^[a-z]+:/i.test(path)) return null // never load photos from other origins
         const p = thumbOf(path, variant)

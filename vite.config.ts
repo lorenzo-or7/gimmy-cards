@@ -2,6 +2,8 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { copyFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 /**
@@ -32,8 +34,25 @@ const csp = (): Plugin => ({
     ),
 })
 
+/**
+ * Static hosts such as GitHub Pages have no server-side SPA fallback: they serve
+ * 404.html for any unknown path. A copy of index.html there lets React Router
+ * open deep links (/gimmy-cards/catalogo, /gimmy-cards/painel...) and survive a refresh.
+ */
+const spaFallback = (): Plugin => {
+  let outDir = 'dist'
+  return {
+    name: 'gimmy-spa-fallback',
+    apply: 'build',
+    configResolved: (c) => void (outDir = resolve(c.root, c.build.outDir)),
+    closeBundle: () => copyFileSync(resolve(outDir, 'index.html'), resolve(outDir, '404.html')),
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), csp()],
+  // GitHub Pages serves the site under /gimmy-cards/ (main's pages.yml sets GITHUB_PAGES=true; `npm run build:pages` passes --base)
+  base: process.env.GITHUB_PAGES === 'true' ? '/gimmy-cards/' : '/',
+  plugins: [react(), tailwindcss(), csp(), spaFallback()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
